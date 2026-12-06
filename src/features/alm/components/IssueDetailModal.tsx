@@ -93,6 +93,7 @@ import { favoriteOfIssue, useFavorites } from "./useFavorites";
 import { StoryPointsInput } from "./StoryPointsInput";
 import { usePlanningSettings } from "./usePlanningSettings";
 import { useSubmitOnce } from "./useSubmitOnce";
+import { preventImeEnterSubmit } from "./imeEnter";
 import { decideIssueEvent, isDevelopmentOnlyEvent, useProjectRealtime } from "./realtime/ProjectRealtime";
 import { IssueDevelopmentPanel } from "./development/IssueDevelopmentPanel";
 import "./favorites.css";
@@ -1096,6 +1097,8 @@ export function IssueDetailModal({ issueKey, onClose, onIssueChanged }: IssueDet
                     autoFocus
                     disabled={subtaskSubmit.busy}
                     onChange={(e) => setSubtaskDraft(e.target.value)}
+                    // 한글 조합 확정 Enter는 제출하지 않는다(N10 후속)
+                    onKeyDown={preventImeEnterSubmit}
                   />
                   <Button type="submit" size="small" disabled={!subtaskDraft.trim()} loading={subtaskSubmit.busy}>
                     추가

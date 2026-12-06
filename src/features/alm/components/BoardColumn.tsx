@@ -10,6 +10,7 @@ import { SortableIssueCard } from "./IssueCard";
 import { StatusGlyph } from "./StatusGlyph";
 import { STATUS_LABELS } from "./labels";
 import { useSubmitOnce } from "./useSubmitOnce";
+import { preventImeEnterSubmit } from "./imeEnter";
 import "./board-workflow.css";
 
 export interface BoardColumnProps {
@@ -157,6 +158,8 @@ export function BoardColumn({
               autoFocus
               disabled={submit.busy}
               onKeyDown={(e) => {
+                // 한글 조합 확정 Enter는 제출하지 않는다(N10 후속)
+                preventImeEnterSubmit(e);
                 if (e.key === "Escape") {
                   submit.reset();
                   setTitle("");

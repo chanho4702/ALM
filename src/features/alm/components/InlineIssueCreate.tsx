@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button, TextField } from "@chanho/react";
 import { Plus } from "lucide-react";
 import { useSubmitOnce } from "./useSubmitOnce";
+import { preventImeEnterSubmit } from "./imeEnter";
 import "./inlineCreate.css";
 
 export interface InlineIssueCreateProps {
@@ -68,6 +69,8 @@ export function InlineIssueCreate({ where, onCreate, defaultOpen = false, compac
         disabled={busy}
         onChange={(e) => setTitle(e.target.value)}
         onKeyDown={(e) => {
+          // 한글 조합 확정 Enter는 제출하지 않는다(N10 후속)
+          preventImeEnterSubmit(e);
           if (e.key === "Escape") {
             e.stopPropagation();
             close();
