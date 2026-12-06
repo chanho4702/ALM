@@ -81,10 +81,10 @@ export async function deleteAttachment(id: string): Promise<void> {
   persist();
 }
 
-/** 이미지 미리보기 바이트(F-09) — 서버처럼 이미지 4종만, 그 밖은 거부 */
+/** 미리보기 바이트(F-09) — 서버처럼 이미지 4종과 PDF만(84a4db5), 그 밖은 거부 */
 export async function inlineAttachment(id: string): Promise<Blob> {
   const attachment = load().attachments.find((a) => a.id === id);
   if (!attachment) throw new Error("첨부를 찾을 수 없습니다");
-  if (attachmentPreviewKind(attachment.contentType) !== "image") throw new Error("미리보기를 지원하지 않는 형식입니다");
+  if (attachmentPreviewKind(attachment.contentType) === null) throw new Error("미리보기를 지원하지 않는 형식입니다");
   return downloadAttachment(id);
 }

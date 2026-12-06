@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Modal, useToast } from "@chanho/react";
-import { Download, Eye, FileText, Paperclip, Trash2 } from "lucide-react";
+import { Download, Eye, Paperclip, Trash2 } from "lucide-react";
 import type { Attachment } from "../store/types";
 import {
   deleteAttachment,
@@ -12,6 +12,7 @@ import {
 import { ATTACHMENT_TOO_LARGE_MESSAGE, attachmentPreviewKind, isAttachmentTooLarge } from "../store/attachmentLimits";
 import { settleWithConcurrency } from "../store/concurrency";
 import { formatDate } from "./time";
+import { AttachmentPdfPreview } from "./AttachmentPdfPreview";
 
 const revokeUrl = (url: string) => {
   if (typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(url);
@@ -79,14 +80,8 @@ export function IssueAttachments({
     };
   }, [items]);
 
-  /** PDF — 내려받은 Blob을 새 탭의 브라우저 미리보기로 연다 */
-  const openPdf = (attachment: Attachment) =>
-    void run("미리보기 실패", async () => {
-      const blob = await downloadAttachment(attachment.id);
-      const url = URL.createObjectURL(blob.type ? blob : new Blob([blob], { type: "application/pdf" }));
-      window.open(url, "_blank", "noopener");
-      setTimeout(() => revokeUrl(url), 60_000);
-    });
+  /** PDF 미리보기 모달로 보는 첨부 — 바이트는 모달이 열릴 때 inline API로 받는다 */
+  const [viewingPdf, setViewingPdf] = useState<Attachment | null>(null);
 
   const generation = useRef(0);
   const reload = useCallback(async () => {
@@ -202,11 +197,10 @@ export function IssueAttachments({
                   variant="subtle"
                   size="small"
                   iconOnly
-                  aria-label={`${attachment.filename} 새 탭에서 보기`}
-                  disabled={busy}
-                  onClick={() => openPdf(attachment)}
+                  aria-label={`${attachment.filename} 미리보기`}
+                  onClick={() => setViewingPdf(attachment)}
                 >
-                  <FileText size={16} />
+                  <Eye size={16} />
                 </Button>
               ) : null}
               {thumbs[attachment.id] ? (
@@ -256,10 +250,14 @@ export function IssueAttachments({
           onOpenChange={(next) => {
             if (!next) setViewing(null);
           }}
+          size="xlarge"
           className="issue-attachment-lightbox"
         >
           <img className="issue-attachment-lightbox-image" src={thumbs[viewing.id]} alt={viewing.filename} />
         </Modal>
+      ) : null}
+      {viewingPdf ? (
+        <AttachmentPdfPreview attachment={viewingPdf} onClose={() => setViewingPdf(null)} onDownload={handleDownload} />
       ) : null}
     </section>
   );

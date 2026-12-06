@@ -4934,6 +4934,40 @@ th:last-child > [role="separator"] {
   margin: 0 auto;
   object-fit: contain;
 }
+/* PDF 미리보기(N8 후속) — 모달(xlarge) 안 iframe, 로딩·실패·상한 안내는 같은 자리 */
+.issue-attachment-pdf-body {
+  height: 70vh;
+  border: 1px solid var(--chanho-color-border-default);
+  border-radius: var(--chanho-radius-small);
+  background: var(--chanho-color-background-neutral);
+  overflow: hidden;
+}
+.issue-attachment-pdf-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.issue-attachment-pdf-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--chanho-space-100);
+  height: 100%;
+  padding: var(--chanho-space-300);
+  color: var(--chanho-color-text-subtle);
+  text-align: center;
+}
+.issue-attachment-pdf-status strong {
+  color: var(--chanho-color-text-default);
+}
+.issue-attachment-pdf-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--chanho-space-100);
+  margin-top: var(--chanho-space-150);
+}
 
 /* 웹 링크(F-08) — 새 탭으로 여는 외부 주소, 종류는 아이콘 + 텍스트 */
 .issue-web-link {

@@ -3,7 +3,12 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ToastProvider } from "@chanho/react";
 import * as store from "../store/jiraStore";
-import { ATTACHMENT_MAX_BYTES, ATTACHMENT_TOO_LARGE_MESSAGE } from "../store/attachmentLimits";
+import {
+  ATTACHMENT_MAX_BYTES,
+  ATTACHMENT_TOO_LARGE_MESSAGE,
+  PDF_PREVIEW_MAX_BYTES,
+  PDF_PREVIEW_MAX_MB,
+} from "../store/attachmentLimits";
 import { IssueAttachments } from "./IssueAttachments";
 
 beforeEach(() => {
@@ -99,12 +104,113 @@ describe("첨부 미리보기 (F-09)", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "화면.png" })).not.toBeInTheDocument());
   });
 
-  it("PDF는 새 탭에서 브라우저 미리보기로 연다", async () => {
+  it("PDF는 미리보기 모달 안 iframe으로 연다 — inline API Blob을 object URL로, 닫으면 해제한다", async () => {
+    const inline = vi.spyOn(store, "inlineAttachment");
+    const revoked: string[] = [];
+    urlApi.revokeObjectURL = (url) => void revoked.push(url);
     const { user, section } = await renderWith([new File(["%PDF"], "명세.pdf", { type: "application/pdf" })]);
-    await user.click(await within(section).findByRole("button", { name: "명세.pdf 새 탭에서 보기" }));
-    await waitFor(() => expect(opened).toHaveLength(1));
+    // PDF는 썸네일을 만들지 않는다 — 행의 미리보기 버튼으로 연다
+    const preview = await within(section).findByRole("button", { name: "명세.pdf 미리보기" });
+    expect(within(section).queryByRole("img")).not.toBeInTheDocument();
+    expect(inline).not.toHaveBeenCalled();
+
+    await user.click(preview);
+    const dialog = await screen.findByRole("dialog", { name: "명세.pdf" });
+    const frame = await within(dialog).findByTitle("명세.pdf PDF 미리보기");
+    expect(frame.tagName).toBe("IFRAME");
+    const src = frame.getAttribute("src")!;
+    expect(src).toMatch(/^blob:preview-/);
+    expect(inline).toHaveBeenCalledTimes(1);
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "명세.pdf" })).not.toBeInTheDocument());
+    expect(revoked).toContain(src);
+  });
+
+  it("PDF 미리보기 모달에서 새 탭으로 열거나 내려받을 수 있다", async () => {
+    const download = vi.spyOn(store, "downloadAttachment");
+    const { user, section } = await renderWith([new File(["%PDF"], "명세.pdf", { type: "application/pdf" })]);
+    await user.click(await within(section).findByRole("button", { name: "명세.pdf 미리보기" }));
+    const dialog = await screen.findByRole("dialog", { name: "명세.pdf" });
+    await within(dialog).findByTitle("명세.pdf PDF 미리보기");
+
+    await user.click(within(dialog).getByRole("button", { name: "새 탭에서 열기" }));
+    expect(opened).toHaveLength(1);
+    expect((opened[0] as unknown[])[0]).toMatch(/^blob:preview-/);
     expect((opened[0] as unknown[])[1]).toBe("_blank");
-    expect(within(section).queryByRole("button", { name: "명세.pdf 미리보기" })).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "내려받기" }));
+    await waitFor(() => expect(download).toHaveBeenCalledTimes(1));
+  });
+
+  it("PDF를 받는 동안 로딩을 알리고, 실패하면 이유와 내려받기를 보여 준다", async () => {
+    let fail!: (error: Error) => void;
+    vi.spyOn(store, "inlineAttachment").mockImplementationOnce(
+      () =>
+        new Promise<Blob>((_, reject) => {
+          fail = reject;
+        }),
+    );
+    const { user, section } = await renderWith([new File(["%PDF"], "명세.pdf", { type: "application/pdf" })]);
+    await user.click(await within(section).findByRole("button", { name: "명세.pdf 미리보기" }));
+    const dialog = await screen.findByRole("dialog", { name: "명세.pdf" });
+    expect(within(dialog).getByText("PDF 불러오는 중")).toBeInTheDocument();
+
+    fail(new Error("인라인 표시를 허용하지 않는 첨부 형식입니다"));
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert).toHaveTextContent("PDF를 미리 볼 수 없습니다");
+    expect(alert).toHaveTextContent("인라인 표시를 허용하지 않는 첨부 형식입니다");
+    expect(within(dialog).queryByTitle("명세.pdf PDF 미리보기")).not.toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "내려받기" })).toBeInTheDocument();
+  });
+
+  it("받기 전에 닫으면 늦게 도착한 Blob은 object URL을 남기지 않는다(만들지 않거나 바로 해제)", async () => {
+    let finish!: (blob: Blob) => void;
+    vi.spyOn(store, "inlineAttachment").mockImplementationOnce(
+      () =>
+        new Promise<Blob>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const created: string[] = [];
+    const revoked: string[] = [];
+    let seq = 100;
+    urlApi.createObjectURL = () => {
+      const url = `blob:late-${++seq}`;
+      created.push(url);
+      return url;
+    };
+    urlApi.revokeObjectURL = (url) => void revoked.push(url);
+    const { user, section } = await renderWith([new File(["%PDF"], "명세.pdf", { type: "application/pdf" })]);
+    await user.click(await within(section).findByRole("button", { name: "명세.pdf 미리보기" }));
+    await screen.findByRole("dialog", { name: "명세.pdf" });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "명세.pdf" })).not.toBeInTheDocument());
+
+    finish(new Blob(["%PDF"], { type: "application/pdf" }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(created.filter((url) => !revoked.includes(url))).toEqual([]);
+    expect(screen.queryByTitle("명세.pdf PDF 미리보기")).not.toBeInTheDocument();
+  });
+
+  it(`${PDF_PREVIEW_MAX_MB}MB를 넘는 PDF는 받지 않고 내려받기로 안내한다`, async () => {
+    const inline = vi.spyOn(store, "inlineAttachment");
+    const issue = (await store.getIssueByKey("ALM-5"))!;
+    const pdf = await store.uploadAttachment(issue.id, new File(["%PDF"], "대용량.pdf", { type: "application/pdf" }));
+    vi.spyOn(store, "listAttachments").mockResolvedValue([{ ...pdf, sizeBytes: PDF_PREVIEW_MAX_BYTES + 1 }]);
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <IssueAttachments issueId={issue.id} userNames={{}} canEdit />
+      </ToastProvider>,
+    );
+    const section = screen.getByRole("region", { name: "첨부" });
+    await user.click(await within(section).findByRole("button", { name: "대용량.pdf 미리보기" }));
+    const dialog = await screen.findByRole("dialog", { name: "대용량.pdf" });
+    expect(dialog).toHaveTextContent(`${PDF_PREVIEW_MAX_MB}MB를 넘는 PDF는 미리 보지 않습니다`);
+    expect(within(dialog).getByRole("button", { name: "내려받기" })).toBeInTheDocument();
+    expect(within(dialog).queryByTitle("대용량.pdf PDF 미리보기")).not.toBeInTheDocument();
+    expect(inline).not.toHaveBeenCalled();
   });
 
   it("그 밖의 형식은 미리보기 없이 내려받기만", async () => {
@@ -115,9 +221,11 @@ describe("첨부 미리보기 (F-09)", () => {
     expect(inline).not.toHaveBeenCalled();
   });
 
-  it("inline API는 이미지 4종만 — 목업도 그 밖은 거부한다", async () => {
+  it("inline API는 이미지 4종과 PDF만 — 목업도 서버(84a4db5)처럼 그 밖은 거부한다", async () => {
     const issue = (await store.getIssueByKey("ALM-5"))!;
     const pdf = await store.uploadAttachment(issue.id, new File(["%PDF"], "명세.pdf", { type: "application/pdf" }));
-    await expect(store.inlineAttachment(pdf.id)).rejects.toThrow("미리보기를 지원하지 않는 형식입니다");
+    await expect(store.inlineAttachment(pdf.id)).resolves.toBeInstanceOf(Blob);
+    const zip = await store.uploadAttachment(issue.id, new File(["zip"], "묶음.zip", { type: "application/zip" }));
+    await expect(store.inlineAttachment(zip.id)).rejects.toThrow("미리보기를 지원하지 않는 형식입니다");
   });
 });

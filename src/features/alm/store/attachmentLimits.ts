@@ -22,7 +22,15 @@ export function assertAttachmentSize(file: { name: string; size: number }): void
 export const INLINE_IMAGE_TYPES: readonly string[] = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 
 /**
- * 미리보기 방식 — 이미지(썸네일·라이트박스)는 inline API, PDF는 내려받은 Blob을 새 탭으로, 그 밖은 내려받기만.
+ * PDF 미리보기 상한 — 이보다 큰 PDF는 메모리에 Blob으로 올리지 않고 내려받기로 안내한다.
+ * 올리기 상한(20MB)보다 넉넉하다: 서버 `ALM_MAX_ATTACHMENT_MB`를 올린 설치나 옛 첨부도 미리보기가 무한정 커지지 않게.
+ */
+export const PDF_PREVIEW_MAX_MB = 50;
+export const PDF_PREVIEW_MAX_BYTES = PDF_PREVIEW_MAX_MB * 1024 * 1024;
+
+/**
+ * 미리보기 방식 — 이미지(썸네일·라이트박스)와 PDF(모달 안 iframe)는 inline API(서버 84a4db5: PDF도 CSP sandbox로
+ * 인라인), 그 밖은 내려받기만.
  */
 export function attachmentPreviewKind(contentType: string): "image" | "pdf" | null {
   const type = contentType.split(";")[0].trim().toLowerCase();
