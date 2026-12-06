@@ -229,11 +229,43 @@ export function BoardPage() {
   /** 전환 실행 공용 흐름 — 전환 화면이 있으면 창을 띄운다(A4) */
   const { run: runTransition, element: transitionScreen } = useTransitionRunner(statuses);
 
-  /** 컬럼 하단 인라인 생성 — 스크럼: 활성 스프린트로, 칸반: 백로그로. 매핑 열은 그 열의 첫 상태로 */
-  /** 컬럼 인라인 만들기 — 실패면 false(컬럼이 입력을 남기고, 재시도는 같은 멱등 키로) */
+  /**
+   * 컬럼 하단 인라인 생성 — 스크럼: 활성 스프린트로, 칸반: 백로그로. 매핑 열은 그 열의 첫 상태로.
+   * 실패면 false(컬럼이 입력을 남기고, 재시도는 같은 멱등 키로).
+   *
+   * 스크럼은 만들기 직전에 활성 스프린트를 다시 확인한다 — 폼을 연 사이 다른 탭·사용자가 스프린트를 끝냈으면
+   * 서버는 끝난 스프린트에도 넣어 주므로(상태 검사 없음) 보이지 않는 이슈가 생긴다. 그때는 만들지 않고 이유와
+   * 제목을 알린 뒤 다시 불러 "진행 중인 스프린트가 없습니다" 안내(백로그로 이동)로 바꾼다. 지라도 활성 스프린트가
+   * 없으면 보드 대신 "Get started in the backlog" 안내만 보이고 보드에서 만들 곳이 없다.
+   */
   const handleColumnCreate = async (status: string, title: string, idempotencyKey: string): Promise<boolean> => {
     if (!projectId || !board) return false;
-    if (board.type === "scrum" && !sprint) return false;
+    if (board.type === "scrum") {
+      let active: Sprint | undefined;
+      try {
+        active = sprint ? (await listSprints(projectId)).find((s) => s.state === "active") : undefined;
+      } catch (error) {
+        toast({
+          title: "이슈 생성 실패",
+          description: error instanceof Error ? error.message : String(error),
+          appearance: "danger",
+        });
+        return false;
+      }
+      if (!sprint || active?.id !== sprint.id) {
+        toast({
+          title: active
+            ? "진행 중인 스프린트가 바뀌어 만들지 않았습니다"
+            : "진행 중인 스프린트가 없어 보드에서 만들 수 없습니다",
+          description: active
+            ? `'${title.trim()}'은(는) 만들지 않았습니다 — 보드를 새로 불러왔으니 다시 만드세요.`
+            : `'${title.trim()}'은(는) 만들지 않았습니다 — 백로그에서 만들거나 새 스프린트를 시작하세요.`,
+          appearance: "info",
+        });
+        await reload();
+        return false;
+      }
+    }
     let ok = true;
     try {
       const issue = await createIssue({
@@ -461,7 +493,7 @@ export function BoardPage() {
     content = (
       <EmptyState
         title="진행 중인 스프린트가 없습니다"
-        description="백로그에서 스프린트를 만들고 시작하면 보드가 열립니다."
+        description="이슈 만들기와 스프린트 계획은 백로그에서 합니다. 스프린트를 시작하면 보드가 열립니다."
         primaryAction={{ label: "백로그로 이동", onClick: () => navigate("../backlog") }}
       />
     );

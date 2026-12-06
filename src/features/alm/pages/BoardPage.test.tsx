@@ -8,6 +8,7 @@ import {
   __resetForTest,
   completeSprint,
   getIssueByKey,
+  listIssues,
   moveIssue,
   setProjectCustom,
   updateProjectCustomSettings,
@@ -118,8 +119,10 @@ describe("BoardPage", () => {
     expect(
       await screen.findByRole("heading", { name: "진행 중인 스프린트가 없습니다" }),
     ).toBeInTheDocument();
-    // 컬럼은 렌더되지 않는다
+    // 컬럼은 렌더되지 않는다 — 컬럼 하단 인라인 만들기도 없으니 어디서 만드는지 안내한다(지라 "Get started in the backlog")
     expect(screen.queryByRole("region", { name: "할 일" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "이슈 만들기" })).not.toBeInTheDocument();
+    expect(screen.getByText("이슈 만들기와 스프린트 계획은 백로그에서 합니다. 스프린트를 시작하면 보드가 열립니다.")).toBeInTheDocument();
 
     // EmptyState의 주요 액션 버튼을 누르면 백로그로 이동한다
     await user.click(screen.getByRole("button", { name: "백로그로 이동" }));
@@ -148,6 +151,25 @@ describe("보드 컬럼 인라인 생성", () => {
     expect(
       within(screen.getByTestId("board-column-inprogress")).getByText("인라인 생성 이슈"),
     ).toBeInTheDocument();
+  });
+
+  it("폼을 연 사이 스프린트가 끝났으면 끝난 스프린트에 만들지 않고 이유를 알린 뒤 백로그 안내로 바뀐다", async () => {
+    const user = userEvent.setup();
+    renderBoard();
+    const todo = await screen.findByRole("region", { name: "할 일" });
+    await user.click(within(todo).getByRole("button", { name: "이슈 만들기" }));
+    await user.type(within(todo).getByLabelText("할 일 컬럼에 이슈 만들기"), "늦은 이슈");
+
+    // 다른 탭·사용자가 스프린트를 완료했다 — 이 보드는 아직 모른다
+    await completeSprint("s1");
+    await user.click(within(todo).getByRole("button", { name: "만들기" }));
+
+    expect((await screen.findAllByText("진행 중인 스프린트가 없어 보드에서 만들 수 없습니다")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/'늦은 이슈'은\(는\) 만들지 않았습니다/).length).toBeGreaterThan(0);
+    expect(
+      await screen.findByRole("heading", { name: "진행 중인 스프린트가 없습니다" }),
+    ).toBeInTheDocument();
+    expect((await listIssues("p1")).some((issue) => issue.title === "늦은 이슈")).toBe(false);
   });
 });
 
