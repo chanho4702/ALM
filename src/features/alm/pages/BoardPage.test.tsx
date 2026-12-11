@@ -116,9 +116,9 @@ describe("BoardPage", () => {
     await completeSprint("s1"); // 시드의 활성 스프린트를 종료시킨다 (첫 호출이 시드도 생성)
     renderBoard();
 
-    expect(
-      await screen.findByRole("heading", { name: "진행 중인 스프린트가 없습니다" }),
-    ).toBeInTheDocument();
+    const heading = await screen.findByRole("heading", { name: "진행 중인 스프린트가 없습니다" });
+    // 빈 상태 그림 — DS EmptyState 기본 타일 안에 스프린트(타이머) 아이콘
+    expect(heading.parentElement!.querySelector("[data-empty-tile] svg.lucide-timer")).not.toBeNull();
     // 컬럼은 렌더되지 않는다 — 컬럼 하단 인라인 만들기도 없으니 어디서 만드는지 안내한다(지라 "Get started in the backlog")
     expect(screen.queryByRole("region", { name: "할 일" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "이슈 만들기" })).not.toBeInTheDocument();

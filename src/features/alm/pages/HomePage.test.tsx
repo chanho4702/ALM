@@ -1,10 +1,10 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router";
 import { ToastProvider } from "@chanho/react";
 import { App } from "../../../app/App";
-import { __resetForTest } from "../store/jiraStore";
+import { __resetForTest, createIssue, listProjects } from "../store/jiraStore";
 import { listViewedIssues, recordIssueView } from "../store/uiStore";
 // 지연 로드(lazy) 청크를 수집 시점에 미리 올린다 — 병렬 실행에서 첫 findBy가 청크 변환을 기다리다 한도를 넘지 않게
 import "../components/IssueDetailModal";
@@ -191,5 +191,44 @@ describe("HomePage (For you)", () => {
     expect(due.textContent).toMatch(/^마감 \d{1,2}월 \d{1,2}일$/);
     expect(due.querySelector("svg")).not.toBeNull();
     expect(within(row).getByRole("img", { name: /^우선순위: / })).toBeInTheDocument();
+  });
+
+  describe("마감 판정의 날짜 경계 — 요약·추천 질의와 행 톤이 같은 Asia/Seoul 달력 날짜", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("서울 오전 8시 30분(UTC 전날 23:30)에 어제 마감은 요약·추천·행 모두 '기한 지남'이다", async () => {
+      // UTC로는 아직 12월 11일이라 예전 질의는 이 이슈를 '마감 임박'으로 셌고, 행은 '지남' 아이콘을 그렸다
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-11T23:30:00Z"));
+      const [project] = await listProjects();
+      await createIssue({ projectId: project.id, title: "어제 마감 경계 확인", dueDate: "2026-12-11" });
+
+      renderHome();
+      await screen.findByRole("heading", { name: "오늘의 작업" });
+
+      expect(screen.getByTestId("home-summary")).toHaveTextContent("기한 지남 1");
+      const recommended = screen.getByTestId("recommended-issues");
+      const row = within(recommended).getByText("어제 마감 경계 확인").closest("button")!;
+      expect(within(row).getByText("기한 지남")).toBeInTheDocument();
+      expect(within(row).queryByText("마감 임박")).toBeNull();
+      expect(row.querySelector(".home-row-due")).toHaveClass("is-overdue");
+    });
+
+    it("서울 자정 직전(UTC 14:59)에는 오늘 마감이 아직 '마감 임박'이다", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-12T14:59:00Z"));
+      const [project] = await listProjects();
+      await createIssue({ projectId: project.id, title: "오늘 마감 경계 확인", dueDate: "2026-12-12" });
+
+      renderHome();
+      await screen.findByRole("heading", { name: "오늘의 작업" });
+
+      const recommended = screen.getByTestId("recommended-issues");
+      const row = within(recommended).getByText("오늘 마감 경계 확인").closest("button")!;
+      expect(within(row).getByText("마감 임박")).toBeInTheDocument();
+      expect(row.querySelector(".home-row-due")).toHaveClass("is-soon");
+    });
   });
 });

@@ -4,7 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router";
 import { ToastProvider } from "@chanho/react";
 import { App } from "../../../app/App";
-import { __resetForTest } from "../store/jiraStore";
+import { __resetForTest, listProjects } from "../store/jiraStore";
+import { recordProjectVisit } from "../store/uiStore";
 
 /** 현재 pathname+search를 노출하는 테스트 프로브 */
 function LocationProbe() {
@@ -220,6 +221,34 @@ describe("상단바 제품 전환 (Work 리디자인 §5.1)", () => {
     await user.click(screen.getByRole("button", { name: "제품 전환 — 현재 WorkMate" }));
     await user.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: /^WorkTrack/ }));
     await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/home"));
+  });
+
+  it("최근 방문 프로젝트가 지워졌으면 WorkMate는 남아 있는 다른 프로젝트의 AI 사무실로 간다", async () => {
+    const user = userEvent.setup();
+    const projects = await listProjects();
+    const fallback = projects[projects.length - 1];
+    // 최근 방문: 지워진 프로젝트(맨 앞) → 남아 있는 프로젝트
+    await recordProjectVisit(fallback.id);
+    await recordProjectVisit("deleted-project");
+    renderShell("/home");
+
+    await user.click(await screen.findByRole("button", { name: "제품 전환 — 현재 WorkTrack" }));
+    const workMate = within(await screen.findByRole("menu")).getByRole("menuitem", { name: /^WorkMate/ });
+    expect(workMate).toHaveAttribute("href", `/alm/projects/${fallback.id}/ai-office`);
+  });
+
+  it("제품 링크를 Ctrl/Cmd로 누르면 라우터가 가로채지 않는다(브라우저 새 탭에 맡김)", async () => {
+    const user = userEvent.setup();
+    renderShell("/projects/p1/board");
+    await user.click(await screen.findByRole("button", { name: "제품 전환 — 현재 WorkTrack" }));
+    const workMate = within(await screen.findByRole("menu")).getByRole("menuitem", { name: /^WorkMate/ });
+
+    for (const modifier of [{ ctrlKey: true }, { metaKey: true }]) {
+      // 기본 동작을 막지 않아야 브라우저가 새 탭을 연다 — fireEvent는 막혔으면 false를 돌려준다
+      expect(fireEvent.click(workMate, { button: 0, ...modifier })).toBe(true);
+    }
+    expect(fireEvent(workMate, new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 }))).toBe(true);
+    expect(screen.getByTestId("location")).toHaveTextContent("/projects/p1/board");
   });
 
   it("상단바 사이드바 토글이 전역 사이드바를 접고 편다(aria-expanded)", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isWorkMatePath, switcherProducts } from "./AppShell";
+import { isWorkMatePath, pickWorkMateProjectId, switcherProducts } from "./AppShell";
 
 const ALL = { wiki: true, alm: true, board: true, agent: true };
 const ONLY_ALM = { wiki: false, alm: true, board: false, agent: false };
@@ -22,5 +22,13 @@ describe("제품 전환 목록(Work 리디자인 §5.1, D4)", () => {
     expect(isWorkMatePath("/projects/p1/board")).toBe(false);
     expect(isWorkMatePath("/projects/p1/ai-officer")).toBe(false);
     expect(isWorkMatePath("/home")).toBe(false);
+  });
+
+  it("WorkMate 진입 프로젝트는 현재 접근 가능한 목록과 대조한다 — 지워진 후보는 건너뛴다", () => {
+    const projects = [{ id: "p1" }, { id: "p2" }];
+    expect(pickWorkMateProjectId(projects, ["p2", "p1"])).toBe("p2");
+    expect(pickWorkMateProjectId(projects, ["gone", "p2"])).toBe("p2");
+    expect(pickWorkMateProjectId(projects, [undefined, "gone"])).toBe("p1");
+    expect(pickWorkMateProjectId([], ["gone"])).toBeUndefined();
   });
 });

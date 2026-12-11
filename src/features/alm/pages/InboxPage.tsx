@@ -15,6 +15,7 @@ import {
   MessageSquare,
   UserRound,
   Zap,
+  type LucideIcon,
 } from "lucide-react";
 import type { InboxBulkAction, InboxFilter, Notification, NotificationType } from "../store/types";
 import {
@@ -35,14 +36,15 @@ import { selectionRange } from "../components/useIssueInteractions";
 import { LoadingRegion } from "../components/Skeletons";
 import "./inbox.css";
 
-const FILTERS: { value: InboxFilter; label: string; empty: string }[] = [
-  { value: "all", label: "전체", empty: "새 알림이 없습니다. 담당 이슈의 변경·멘션·자동화 알림이 여기에 모입니다." },
-  { value: "unread", label: "읽지 않음", empty: "읽지 않은 알림이 없습니다." },
-  { value: "mentions", label: "멘션", empty: "나를 멘션한 알림이 없습니다." },
-  { value: "assigned", label: "할당", empty: "나에게 할당된 알림이 없습니다." },
-  { value: "automation", label: "자동화", empty: "자동화 규칙이 보낸 알림이 없습니다." },
-  { value: "snoozed", label: "미뤄 둠", empty: "미뤄 둔 알림이 없습니다. H로 알림을 나중으로 미룰 수 있습니다." },
-  { value: "archived", label: "보관함", empty: "보관한 알림이 없습니다. E 또는 Backspace로 알림을 보관합니다." },
+/** 보기별 빈 상태 — 문구와 DS EmptyState 기본 그림(타일) 안의 아이콘(Work 리디자인: 빈 상태에 아이콘) */
+const FILTERS: { value: InboxFilter; label: string; empty: string; emptyIcon: LucideIcon }[] = [
+  { value: "all", label: "전체", empty: "새 알림이 없습니다. 담당 이슈의 변경·멘션·자동화 알림이 여기에 모입니다.", emptyIcon: Inbox },
+  { value: "unread", label: "읽지 않음", empty: "읽지 않은 알림이 없습니다.", emptyIcon: MailOpen },
+  { value: "mentions", label: "멘션", empty: "나를 멘션한 알림이 없습니다.", emptyIcon: AtSign },
+  { value: "assigned", label: "할당", empty: "나에게 할당된 알림이 없습니다.", emptyIcon: UserRound },
+  { value: "automation", label: "자동화", empty: "자동화 규칙이 보낸 알림이 없습니다.", emptyIcon: Zap },
+  { value: "snoozed", label: "미뤄 둠", empty: "미뤄 둔 알림이 없습니다. H로 알림을 나중으로 미룰 수 있습니다.", emptyIcon: AlarmClock },
+  { value: "archived", label: "보관함", empty: "보관한 알림이 없습니다. E 또는 Backspace로 알림을 보관합니다.", emptyIcon: Archive },
 ];
 
 const PAGE_SIZE = 50;
@@ -452,7 +454,11 @@ export function InboxPage() {
           ))}
         </LoadingRegion>
       ) : list.length === 0 ? (
-        <EmptyState title="비어 있습니다" description={filterMeta.empty} />
+        <EmptyState
+          title="비어 있습니다"
+          description={filterMeta.empty}
+          icon={<filterMeta.emptyIcon size={28} aria-hidden="true" />}
+        />
       ) : (
         <>
           <ul ref={listRef} className="inbox-list" aria-label="알림 목록">

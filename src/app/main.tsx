@@ -1,3 +1,6 @@
+// 서체 — DS 토큰의 첫 family 'Pretendard Variable'. 외부 CDN 없이(온프렘) 번들에 넣는다: dynamic-subset이라
+// 글자 범위별 woff2로 쪼개져 화면에 쓰인 범위만 내려받는다. 토큰 CSS보다 먼저 싣는다.
+import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "@chanho/tokens/css";
 import "@chanho/react/styles.css";
 import "@chanho/org-admin/styles.css";

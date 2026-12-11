@@ -76,6 +76,19 @@ export function switcherProducts(
   ];
 }
 
+/**
+ * WorkMate 진입 프로젝트 — 후보(지금 연 프로젝트, 최근 방문 순)를 **현재 접근 가능한 프로젝트 목록과 대조**한다.
+ * 지워진 프로젝트가 기억에 남아 있어도 그리로 보내지 않는다: 후보가 모두 없으면 첫 프로젝트,
+ * 프로젝트가 하나도 없으면 undefined(→ 프로젝트 목록).
+ */
+export function pickWorkMateProjectId(
+  projects: Pick<Project, "id">[],
+  candidates: (string | undefined)[],
+): string | undefined {
+  const available = new Set(projects.map((project) => project.id));
+  return candidates.find((id): id is string => id !== undefined && available.has(id)) ?? projects[0]?.id;
+}
+
 /** 설치 옵션을 읽기 전·못 읽었을 때 — 지금 앱(WorkTrack·WorkMate)만 */
 const ONLY_THIS_APP: InstalledProducts = { wiki: false, alm: true, board: false, agent: false };
 
@@ -109,8 +122,9 @@ export function AppShell({ projects }: AppShellProps) {
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false);
   const [installed, setInstalled] = useState<InstalledProducts>(ONLY_THIS_APP);
-  /** WorkMate 진입점 — 지금 프로젝트, 없으면 최근 방문 프로젝트 */
+  /** WorkMate 진입점 후보 — 이번 세션에 연 프로젝트, 그다음 최근 방문 순(렌더 때 현재 목록과 대조한다) */
   const [lastProjectId, setLastProjectId] = useState<string | undefined>(undefined);
+  const [recentProjectIds, setRecentProjectIds] = useState<string[]>([]);
   const [navCollapsed, setNavCollapsed] = useState(false);
   const shellRef = useRef<HTMLDivElement | null>(null);
 
@@ -136,7 +150,7 @@ export function AppShell({ projects }: AppShellProps) {
     // 사이드바 접힘 — 상단바 토글의 aria-expanded가 사이드바 자체 토글과 같은 값을 보게 구독한다
     const loadNavState = () => {
       void isSideNavCollapsed().then(setNavCollapsed);
-      void listRecentProjectIds().then((ids) => setLastProjectId((current) => current ?? ids[0]));
+      void listRecentProjectIds().then(setRecentProjectIds);
     };
     loadMe();
     reloadNotifications();
@@ -198,8 +212,12 @@ export function AppShell({ projects }: AppShellProps) {
   };
 
   const workMate = isWorkMatePath(location.pathname);
-  const products = switcherProducts(installed, lastProjectId ?? projects[0]?.id);
-  /** 같은 앱 안(WorkTrack ↔ WorkMate)은 새로 고침 없이 라우터로, WorkPage는 링크 그대로 */
+  const products = switcherProducts(installed, pickWorkMateProjectId(projects, [lastProjectId, ...recentProjectIds]));
+  /**
+   * 같은 앱 안(WorkTrack ↔ WorkMate)은 새로 고침 없이 라우터로, WorkPage는 링크 그대로.
+   * DS ProductSwitcher(0.19.1~)는 수정 키 없는 주 버튼 클릭에서만 이 콜백을 부른다 — Ctrl/Cmd·가운데 클릭은
+   * 앵커 기본 동작(새 탭)으로 가므로 여기서 수정 키를 다시 거르지 않는다.
+   */
   const navigateProduct = (product: ProductSwitcherProduct, event: { preventDefault: () => void }) => {
     if (!product.href.startsWith("/alm/")) return;
     event.preventDefault();

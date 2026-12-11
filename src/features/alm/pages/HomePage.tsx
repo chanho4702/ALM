@@ -29,6 +29,7 @@ import {
   statusName,
 } from "../components/labels";
 import { ListSkeleton, PageSkeleton } from "../components/Skeletons";
+import { seoulDate } from "../components/seoulDate";
 
 /** 최근 업데이트·최근 본 탭의 날짜 그룹 (지라: Today / Yesterday / …) */
 function dateBucket(iso: string): string {
@@ -46,13 +47,6 @@ function dateBucket(iso: string): string {
 function shortDate(value: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   return match ? `${Number(match[2])}월 ${Number(match[3])}일` : value;
-}
-
-/** 오늘(로컬) `YYYY-MM-DD` — 마감일과 같은 형식으로 비교한다 */
-function localToday(): string {
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
 const REASON_ICONS = {
@@ -102,7 +96,11 @@ interface HomeData {
   overdue: { items: Issue[]; total: number };
   dueSoon: { items: Issue[]; total: number };
   unassignedHigh: Issue[];
-  /** 추천·요약의 마감 임박 기준일(YYYY-MM-DD) — 조회할 때의 값을 그대로 쓴다 */
+  /**
+   * 조회 기준 오늘·마감 임박 기준일(Asia/Seoul `YYYY-MM-DD`) — 요약·추천 질의와 행의 마감 톤이
+   * 같은 값을 쓴다(한쪽만 UTC면 서울 오전에 같은 이슈가 "곧 마감"과 "지남"으로 갈린다).
+   */
+  today: string;
   soon: string;
 }
 
@@ -133,8 +131,9 @@ export function HomePage() {
     let cancelled = false;
     setLoadError(null);
     void (async () => {
-      const today = new Date().toISOString().slice(0, 10);
-      const soon = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+      const now = Date.now();
+      const today = seoulDate(now);
+      const soon = seoulDate(now, 7);
       const updatedDesc = { field: "updated", dir: "desc" } as const;
       const dueAsc = { field: "due", dir: "asc" } as const;
       // 목적별 검색을 바로 병렬로 시작한다 — 사용자·상태 메타·프로젝트 조회를 기다리지 않는다.
@@ -172,6 +171,7 @@ export function HomePage() {
         overdue: { items: overdue.items, total: overdue.total },
         dueSoon: { items: dueSoon.items, total: dueSoon.total },
         unassignedHigh: unassignedHigh.items,
+        today,
         soon,
       });
     })().catch((error: unknown) => {
@@ -303,8 +303,6 @@ export function HomePage() {
     );
   }
 
-  const today = localToday();
-
   /**
    * 이슈 행 — 한 줄 44px(Work 리디자인 §6.4): 타입 · 키 · 제목 · 프로젝트 · 마감 · (사유) · 우선순위 · 상태.
    * 마감이 지나면 빨강 + 달력, 일주일 안이면 경고색 + 시계(완료된 이슈는 표시만 하고 강조하지 않는다).
@@ -314,7 +312,7 @@ export function HomePage() {
     const statusList = ws ? [ws] : undefined;
     const open = statusKind(statusList, issue.status) !== "complete";
     const due = issue.dueDate;
-    const dueTone = due && open ? (due < today ? "is-overdue" : due <= home.soon ? "is-soon" : "") : "";
+    const dueTone = due && open ? (due < home.today ? "is-overdue" : due <= home.soon ? "is-soon" : "") : "";
     return (
       <li key={issue.id}>
         <button type="button" className="home-row" onClick={() => openIssue(issue)}>
@@ -378,6 +376,7 @@ export function HomePage() {
   );
 
   const todayLabel = new Date().toLocaleDateString("ko-KR", {
+    timeZone: "Asia/Seoul",
     month: "long",
     day: "numeric",
     weekday: "long",

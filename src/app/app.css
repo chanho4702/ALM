@@ -2127,16 +2127,20 @@ body {
   cursor: grab;
 }
 
-/* 보드 카드는 테두리 없이 떠 있는 면 — DS Card의 1px 테두리를 지운다(같은 클래스 두 번으로 우선) */
-.board-column .issue-card.issue-card,
-.board-drag-overlay .issue-card.issue-card {
+/*
+ * 보드 카드는 테두리 없이 떠 있는 면 — DS Card의 1px 테두리를 지운다.
+ * 명시도는 클래스 하나(0,1,0)로 묶는다: DS Card 기본(0,1,0)은 이 파일이 뒤에 실려 이기고,
+ * 상태 규칙 — DS Card의 :hover/:active/:focus-visible(0,2,0)과 `.issue-card.is-flagged`(board-workflow.css)
+ * — 은 이 규칙을 덮어야 한다. 반복 클래스로 올리면 키보드 포커스 윤곽과 blocked 틴트가 사라진다.
+ */
+:where(.board-column, .board-drag-overlay) .issue-card {
   padding: var(--chanho-space-150);
   border-color: transparent;
   background: var(--chanho-color-background-surface-raised);
   box-shadow: var(--chanho-shadow-100);
 }
 
-.board-drag-overlay .issue-card.issue-card {
+:where(.board-drag-overlay) .issue-card {
   box-shadow: var(--chanho-shadow-overlay);
 }
 
@@ -3399,14 +3403,46 @@ body {
     align-items: center;
   }
 
+  /*
+   * 좁은 폭에서는 두 줄로 접는다 — 첫 줄 타입·제목·상태, 둘째 줄 키·추천 이유·우선순위.
+   * 키(같은 제목 구별)와 추천 이유(왜 지금 할 일인지)는 숨기지 않는다(화면·접근성 트리 모두에 남긴다).
+   */
   .home-row {
-    grid-template-columns: 20px minmax(0, 1fr) auto;
+    grid-template-columns: 20px auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "glyph title title status"
+      ". key reason priority";
+    row-gap: var(--chanho-space-25);
+    column-gap: var(--chanho-space-100);
+    padding-block: var(--chanho-space-75);
   }
 
-  .home-row-key,
-  .home-row-reason,
+  .home-row > :first-child {
+    grid-area: glyph;
+  }
+
+  .home-row-title {
+    grid-area: title;
+  }
+
+  .home-row > .status-cell {
+    grid-area: status;
+    justify-self: end;
+  }
+
+  .home-row-key {
+    grid-area: key;
+  }
+
+  .home-row-reason {
+    grid-area: reason;
+    justify-self: start;
+    min-width: 0;
+  }
+
   .home-row-priority {
-    display: none;
+    grid-area: priority;
+    justify-self: end;
   }
 
   .board-filter-bar .board-filter-search,

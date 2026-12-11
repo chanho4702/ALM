@@ -174,6 +174,24 @@ describe("인박스 (Linear Inbox)", () => {
     await waitFor(() => expect(location()).toContain(`issue=${key}`));
   });
 
+  it("빈 보기는 DS EmptyState 기본 그림(타일) 안에 보기별 아이콘을 그린다", async () => {
+    const user = userEvent.setup();
+    await openInbox();
+    await user.click(screen.getByRole("tab", { name: "미뤄 둠" }));
+    const heading = await screen.findByRole("heading", { name: "비어 있습니다" });
+    const tile = heading.parentElement!.querySelector("[data-empty-tile]");
+    expect(tile).not.toBeNull();
+    expect(tile!.querySelector("svg.lucide-alarm-clock")).not.toBeNull();
+    // 그림은 장식 — 접근성 트리에서는 빠진다
+    expect(tile!.closest("[aria-hidden='true']")).not.toBeNull();
+
+    await user.click(screen.getByRole("tab", { name: "보관함" }));
+    await screen.findByText(/보관한 알림이 없습니다/);
+    expect(
+      screen.getByRole("heading", { name: "비어 있습니다" }).parentElement!.querySelector("[data-empty-tile] svg.lucide-archive"),
+    ).not.toBeNull();
+  });
+
   it("못 읽으면 빈 목록이 아니라 이유와 '다시 시도'", async () => {
     const store = await import("../store/jiraStore");
     const real = store.listNotificationInbox;

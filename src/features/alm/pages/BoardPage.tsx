@@ -492,6 +492,7 @@ export function BoardPage() {
   if (board.type === "scrum" && !sprint) {
     content = (
       <EmptyState
+        icon={<Timer size={28} aria-hidden="true" />}
         title="진행 중인 스프린트가 없습니다"
         description="이슈 만들기와 스프린트 계획은 백로그에서 합니다. 스프린트를 시작하면 보드가 열립니다."
         primaryAction={{ label: "백로그로 이동", onClick: () => navigate("../backlog") }}
