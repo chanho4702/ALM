@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from "react-router";
 import { ToastProvider } from "@chanho/react";
 import { App } from "../../../app/App";
 import { __resetForTest } from "../store/jiraStore";
+import appCss from "../../../app/app.css?raw";
 
 /** 현재 pathname+search를 노출하는 테스트 프로브 */
 function LocationProbe() {
@@ -186,5 +187,22 @@ describe("사이드바 프로젝트 메뉴", () => {
     // 설정은 별도 페이지 — 뷰 탭이 사라지고 설정 사이드바가 선다
     expect(screen.queryByRole("navigation", { name: "프로젝트 뷰" })).not.toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "설정 메뉴" })).toBeInTheDocument();
+  });
+});
+
+describe("상단바 제품 로고", () => {
+  it("좌상단 WorkTrack 워드마크 버튼이 홈으로 가고, 다크 테마에서는 다크 판으로 바뀐다", async () => {
+    renderShell("/projects/p1/board");
+    // jsdom은 display:none을 모르므로 이름에 두 판의 alt가 이어 붙는다(브라우저에서는 "WorkTrack" 하나)
+    const home = await screen.findByRole("button", { name: /^WorkTrack/ });
+    expect(within(home).getAllByRole("img", { name: "WorkTrack" }).map((img) => img.className)).toEqual([
+      "jira-brand-logo jira-brand-logo-light",
+      "jira-brand-logo jira-brand-logo-dark",
+    ]);
+    expect(home).not.toHaveTextContent("ALM");
+    fireEvent.click(home);
+    await waitFor(() => expect(screen.getByTestId("location")).not.toHaveTextContent("/projects/p1/board"));
+    expect(appCss).toMatch(/\.jira-brand-logo-dark\s*\{\s*display:\s*none;/);
+    expect(appCss).toMatch(/\[data-theme="dark"\] \.jira-brand-logo-light\s*\{\s*display:\s*none;/);
   });
 });

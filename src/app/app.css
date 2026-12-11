@@ -543,11 +543,29 @@ body {
 
 /* 홈에서도 브랜드는 클릭 → 프로젝트 디렉터리 */
 .jira-brand-link {
+  display: inline-flex;
+  align-items: center;
   border: 0;
   background: none;
   padding: 0;
   cursor: pointer;
   font-family: inherit;
+}
+
+/* 제품 워드마크(WorkTrack) — 라이트·다크 두 판 중 루트 테마에 맞는 하나만 보인다 */
+.jira-brand-logo {
+  display: block;
+  width: auto;
+  height: 28px;
+}
+.jira-brand-logo-dark {
+  display: none;
+}
+[data-theme="dark"] .jira-brand-logo-light {
+  display: none;
+}
+[data-theme="dark"] .jira-brand-logo-dark {
+  display: block;
 }
 
 .project-grid {

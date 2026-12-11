@@ -18,6 +18,8 @@ import { CommandPaletteHost } from "./CommandPaletteHost";
 import { openCommandPalette } from "./commandScope";
 import { useAuth } from "../../../auth/AuthGate";
 import "./AppShell.css";
+import wordmarkDark from "../../../assets/brand/worktrack-wordmark-dark.svg";
+import wordmarkLight from "../../../assets/brand/worktrack-wordmark-light.svg";
 
 const MOBILE_QUERY = "(max-width: 720px)";
 
@@ -139,7 +141,10 @@ export function AppShell({ projects }: AppShellProps) {
 
   const brand = (
     <button type="button" className="jira-brand jira-brand-link" onClick={() => navigate("/")}>
-      ALM
+      {/* 제품 워드마크(WorkTrack) — 라이트·다크 두 판 중 루트 [data-theme]에 맞는 하나만 CSS가 보인다.
+          숨은 쪽은 display:none이라 접근성 이름도 "WorkTrack" 하나로 남는다. */}
+      <img className="jira-brand-logo jira-brand-logo-light" src={wordmarkLight} alt="WorkTrack" width={125} height={28} />
+      <img className="jira-brand-logo jira-brand-logo-dark" src={wordmarkDark} alt="WorkTrack" width={125} height={28} />
     </button>
   );
   const createAction = projects.length > 0 ? (
