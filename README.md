@@ -1,3 +1,16 @@
+<div align="center">
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/chanho4702/chanho4702/main/assets/brand/worktrack-wordmark-dark.svg"><img src="https://raw.githubusercontent.com/chanho4702/chanho4702/main/assets/brand/worktrack-wordmark-light.svg" alt="WorkTrack" height="56"></picture>
+
+**이슈·스프린트 관리 — WorkTrack 프론트엔드**
+
+<a href="https://github.com/chanho4702"><img src="https://img.shields.io/badge/part_of-Work-8FAEFF?style=flat-square&labelColor=121826" alt="part of Work"></a>
+<img src="https://img.shields.io/badge/WorkTrack-frontend-4F63D8?style=flat-square&labelColor=121826" alt="WorkTrack frontend">
+
+</div>
+
+---
+
 # ALM Front
 
 **직접 호스팅하는 이슈 트래커(ALM) 프론트엔드 — 스크럼·칸반 보드, 스프린트 백로그, 한국어 스마트 검색을 React 19로.**
