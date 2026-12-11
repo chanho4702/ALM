@@ -367,3 +367,6 @@ export const listScmSyncs = impl.listScmSyncs;
 export const saveScmSync = impl.saveScmSync;
 export const deleteScmSync = impl.deleteScmSync;
 export const runScmSync = impl.runScmSync;
+/** 설치된 제품(`/api/platform/features`의 products) — 상단바 제품 전환 항목. 실패는 "전부 꺼짐"으로 접힌다 */
+export const getInstalledProducts = impl.getInstalledProducts;
+export type { InstalledProducts } from "./model/platform";

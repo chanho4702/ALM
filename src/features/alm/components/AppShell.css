@@ -1,5 +1,20 @@
-/* 좁은 화면에서 본문 폭을 확보하고, 내비게이션은 DS 모달의 포커스/닫기 동작을 따른다. */
+/* 좁은 화면에서 본문 폭을 확보하고, 내비게이션은 DS 모달의 포커스/닫기 동작을 따른다.
+   데스크톱 TopBar와 같은 남색 크롬(D1) — DS TopBar처럼 일반 토큰을 크롬 값으로 다시 선언해
+   슬롯의 ghost 버튼·만들기·워드마크가 고치지 않아도 남색 위 색이 된다(Work 리디자인 §2 스코프). */
 .app-mobile-topbar {
+  --chanho-color-text-default: var(--chanho-color-text-on-chrome);
+  --chanho-color-text-subtle: var(--chanho-color-text-on-chrome-subtle);
+  --chanho-color-text-subtlest: var(--chanho-color-text-on-chrome-subtle);
+  --chanho-color-background-neutral: var(--chanho-color-background-chrome-hovered);
+  --chanho-color-background-neutral-hovered: var(--chanho-color-background-chrome-hovered);
+  --chanho-color-border-default: var(--chanho-color-border-chrome);
+  --chanho-color-background-brand: var(--chanho-color-background-chrome-brand);
+  --chanho-color-background-brand-hovered: var(--chanho-color-background-chrome-brand-hovered);
+  --chanho-color-background-brand-pressed: var(--chanho-color-background-chrome-brand-hovered);
+  --chanho-color-text-inverse: var(--chanho-color-text-chrome-brand-inverse);
+  --chanho-color-border-focused: var(--chanho-color-background-chrome-brand);
+  --chanho-color-background-default: var(--chanho-color-background-chrome);
+  color-scheme: dark;
   position: sticky;
   top: 0;
   z-index: var(--chanho-z-navigation);
@@ -7,16 +22,17 @@
   grid-template-columns: auto auto minmax(0, 1fr);
   align-items: center;
   gap: var(--chanho-space-100);
-  min-height: var(--chanho-space-600);
+  min-height: 52px;
   padding: var(--chanho-space-50) var(--chanho-space-150);
-  border-bottom: 1px solid var(--chanho-color-border-default);
-  background: var(--chanho-color-background-surface);
+  border-bottom: 1px solid var(--chanho-color-border-chrome);
+  background: var(--chanho-color-background-chrome);
+  color: var(--chanho-color-text-on-chrome);
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
 }
 
-/* WIKI와 같은 제품 셸 문법: 검색은 중앙 슬롯을 채우는 34px 도구이고,
+/* WIKI와 같은 제품 셸 문법: 검색은 중앙 슬롯을 채우는 36px 도구이고(Work 리디자인 §5.1 — 크롬 입력 면),
    ALM의 `/` 단축키를 오른쪽 키캡으로 드러낸다. 입력 첫 글자는 기존 검색 모달로 이어진다. */
 .alm-global-search {
   display: flex;
@@ -24,7 +40,7 @@
   flex: 1;
   min-width: 0;
   max-width: 520px;
-  height: 34px;
+  height: 36px;
   padding-inline: var(--chanho-space-100) var(--chanho-space-50);
   border: 1px solid var(--chanho-color-border-input);
   border-radius: var(--chanho-radius-medium);
@@ -35,20 +51,24 @@
 
 .alm-global-search:focus-within {
   border-color: var(--chanho-color-border-focused);
-  box-shadow: inset 0 0 0 1px var(--chanho-color-border-focused);
+  box-shadow: 0 0 0 1px var(--chanho-color-border-focused);
 }
 
 .alm-global-search input {
   flex: 1;
   min-width: 0;
-  height: 32px;
+  height: 34px;
   padding-inline: var(--chanho-space-75);
   border: 0;
   outline: 0;
   background: transparent;
   color: var(--chanho-color-text-default);
   font: inherit;
-  font-size: var(--chanho-font-size-75);
+  font-size: var(--chanho-font-size-90);
+}
+
+.alm-global-search input::placeholder {
+  color: var(--chanho-color-text-subtle);
 }
 
 .alm-global-search input::-webkit-search-cancel-button {
@@ -60,7 +80,7 @@
   padding: 2px var(--chanho-space-50);
   border: 1px solid var(--chanho-color-border-default);
   border-radius: var(--chanho-radius-small);
-  background: var(--chanho-color-background-surface);
+  background: transparent;
   color: var(--chanho-color-text-subtle);
   font-family: var(--chanho-font-family-sans);
   font-size: var(--chanho-font-size-50);
@@ -132,6 +152,15 @@
   border-radius: var(--chanho-radius-full);
   background: transparent;
   cursor: pointer;
+}
+
+/* 상단바 아바타 — 연보라(chrome-brand) 면 + 이니셜, 크롬색 2px + 경계선 1px 링(Work 리디자인 §5.1) */
+.app-shell > header .alm-user-menu-trigger > span,
+.app-mobile-topbar .alm-user-menu-trigger > span {
+  background: var(--chanho-color-background-chrome-brand);
+  color: var(--chanho-color-text-chrome-brand-inverse);
+  font-weight: var(--chanho-font-weight-semibold);
+  box-shadow: 0 0 0 2px var(--chanho-color-background-chrome), 0 0 0 3px var(--chanho-color-border-chrome);
 }
 
 .alm-user-menu-trigger:focus-visible {

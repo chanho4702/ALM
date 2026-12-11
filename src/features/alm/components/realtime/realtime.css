@@ -8,11 +8,17 @@
 }
 
 .realtime-status.is-live {
-  color: var(--chanho-color-text-subtle);
+  color: var(--chanho-color-text-success);
+  font-weight: var(--chanho-font-weight-medium);
 }
 
-.realtime-status.is-live svg {
-  color: var(--chanho-color-text-success);
+/* 실시간 점 — 성공색 점 + 3px 틴트 고리(Work 리디자인 §5.3) */
+.realtime-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--chanho-radius-full);
+  background: var(--chanho-color-background-success);
+  box-shadow: 0 0 0 3px var(--chanho-color-background-success-subtler);
 }
 
 .realtime-status .lucide {

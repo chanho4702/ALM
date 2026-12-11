@@ -338,3 +338,4 @@ export {
   deleteScmSync,
   runScmSync,
 } from "./api/development";
+export { getInstalledProducts } from "./api/platform";

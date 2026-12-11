@@ -5,7 +5,6 @@ import { MemoryRouter, useLocation } from "react-router";
 import { ToastProvider } from "@chanho/react";
 import { App } from "../../../app/App";
 import { __resetForTest } from "../store/jiraStore";
-import appCss from "../../../app/app.css?raw";
 
 /** 현재 pathname+search를 노출하는 테스트 프로브 */
 function LocationProbe() {
@@ -190,19 +189,58 @@ describe("사이드바 프로젝트 메뉴", () => {
   });
 });
 
-describe("상단바 제품 로고", () => {
-  it("좌상단 WorkTrack 워드마크 버튼이 홈으로 가고, 다크 테마에서는 다크 판으로 바뀐다", async () => {
+describe("상단바 제품 전환 (Work 리디자인 §5.1)", () => {
+  it("WorkTrack 워드마크가 제품 전환 메뉴를 열고, 설치된 제품과 WorkMate를 보여 준다", async () => {
+    const user = userEvent.setup();
     renderShell("/projects/p1/board");
-    // jsdom은 display:none을 모르므로 이름에 두 판의 alt가 이어 붙는다(브라우저에서는 "WorkTrack" 하나)
-    const home = await screen.findByRole("button", { name: /^WorkTrack/ });
-    expect(within(home).getAllByRole("img", { name: "WorkTrack" }).map((img) => img.className)).toEqual([
-      "jira-brand-logo jira-brand-logo-light",
-      "jira-brand-logo jira-brand-logo-dark",
-    ]);
-    expect(home).not.toHaveTextContent("ALM");
-    fireEvent.click(home);
-    await waitFor(() => expect(screen.getByTestId("location")).not.toHaveTextContent("/projects/p1/board"));
-    expect(appCss).toMatch(/\.jira-brand-logo-dark\s*\{\s*display:\s*none;/);
-    expect(appCss).toMatch(/\[data-theme="dark"\] \.jira-brand-logo-light\s*\{\s*display:\s*none;/);
+    const trigger = await screen.findByRole("button", { name: "제품 전환 — 현재 WorkTrack" });
+    expect(trigger).not.toHaveTextContent("ALM");
+
+    await user.click(trigger);
+    const menu = await screen.findByRole("menu");
+    // 목업 설치 옵션 = 전 제품 설치 — WorkPage(wiki)·WorkTrack(alm)·WorkMate(alm 안의 AI 팀, D4)
+    const items = within(menu).getAllByRole("menuitem");
+    expect(items.map((item) => item.querySelector("span span")?.textContent)).toEqual(["WorkPage", "WorkTrack", "WorkMate"]);
+    expect(items[0]).toHaveAttribute("href", "/wiki/");
+    expect(items[1]).toHaveAttribute("aria-current", "true");
+    // WorkMate 진입점 = 마지막으로 연 프로젝트의 AI 사무실(D3)
+    expect(items[2]).toHaveAttribute("href", "/alm/projects/p1/ai-office");
+  });
+
+  it("WorkMate를 고르면 새로 고침 없이 AI 사무실로, 거기서는 워드마크가 WorkMate다", async () => {
+    const user = userEvent.setup();
+    renderShell("/projects/p1/board");
+    await user.click(await screen.findByRole("button", { name: "제품 전환 — 현재 WorkTrack" }));
+    await user.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: /^WorkMate/ }));
+
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/projects/p1/ai-office"));
+    expect(await screen.findByRole("button", { name: "제품 전환 — 현재 WorkMate" })).toBeInTheDocument();
+
+    // WorkTrack을 고르면 홈으로 돌아온다
+    await user.click(screen.getByRole("button", { name: "제품 전환 — 현재 WorkMate" }));
+    await user.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: /^WorkTrack/ }));
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/home"));
+  });
+
+  it("상단바 사이드바 토글이 전역 사이드바를 접고 편다(aria-expanded)", async () => {
+    const user = userEvent.setup();
+    renderShell("/home");
+    const toggle = await screen.findByRole("button", { name: "사이드바 접기/펴기" });
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+    await user.click(toggle);
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-expanded", "false"));
+    expect(screen.getByRole("navigation", { name: "전역 내비게이션" })).toHaveClass("is-collapsed");
+
+    await user.click(toggle);
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-expanded", "true"));
+    expect(screen.getByRole("navigation", { name: "전역 내비게이션" })).not.toHaveClass("is-collapsed");
+  });
+
+  it("미읽음 배지는 노랑 포인트 배지다(D8)", async () => {
+    renderShell("/home");
+    const bell = await screen.findByRole("button", { name: /^알림 \d+개 미읽음$/ });
+    expect(bell.querySelector("[class*='point']")).not.toBeNull();
+    expect(bell.querySelector("[class*='danger']")).toBeNull();
   });
 });

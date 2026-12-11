@@ -641,3 +641,17 @@ describe("IssueDetailModal 담당자·워처 아바타", () => {
     expect(within(menu).getByRole("menuitem", { name: "김찬호" })).toBeInTheDocument();
   });
 });
+
+describe("IssueDetailModal Work 리디자인 (§6.6)", () => {
+  it("하위 이슈 진행 막대(완료/전체)를 보여 주고, 삭제는 위험-보조 버튼이다(D7)", async () => {
+    renderBoard("/projects/p1/board?issue=ALM-4"); // 시드: ALM-4의 하위 = ALM-2(진행 중)
+    const dialog = await screen.findByRole("dialog", { name: "ALM-4" });
+
+    const progress = await within(dialog).findByRole("progressbar", { name: "하위 이슈 완료 0/1" });
+    expect(progress).toHaveAttribute("aria-valuenow", "0");
+
+    const del = within(dialog).getByRole("button", { name: "이슈 삭제" });
+    expect(del.className).toMatch(/danger-secondary|dangerSecondary/);
+    expect(del.querySelector("svg")).not.toBeNull();
+  });
+});

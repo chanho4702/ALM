@@ -19,7 +19,7 @@ export function AccountMenu({ user, label, onLogout }: AccountMenuProps) {
       align="end"
       trigger={
         <button type="button" className="alm-user-menu-trigger" aria-label="사용자 메뉴" title={label}>
-          <UserAvatar user={user} name={label} size="small" />
+          <UserAvatar user={user} name={label} size="medium" />
         </button>
       }
       items={[

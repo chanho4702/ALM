@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { Badge, Banner, Button, EmptyState, Lozenge, Skeleton, Tabs } from "@chanho/react";
+import { Badge, Banner, Button, EmptyState, Lozenge, ProgressBar, Skeleton, Tabs } from "@chanho/react";
 import {
   Building2,
   CircleAlert,
@@ -479,7 +479,7 @@ function AiOffice({ projectId }: { projectId: string }) {
           onClick={() => navigate(links.gates)}
         >
           승인 인박스
-          {pending > 0 ? <Badge appearance="danger">{pending}</Badge> : null}
+          {pending > 0 ? <Badge appearance="point">{pending}</Badge> : null}
         </Button>
         {/* 회의 소집은 예산을 쓰는 행위라 서버도 관리자(전역 또는 이 프로젝트 ADMIN)만 받는다 — 버튼도 그들에게만 */}
         {canManage ? (
@@ -493,6 +493,18 @@ function AiOffice({ projectId }: { projectId: string }) {
           </Button>
         ) : null}
       </div>
+      {office && !office.reviewReady ? (
+        // 완료를 막는 조건이라 상태 줄보다 먼저 보인다(Work 리디자인 §6.7) — 문구는 AI 팀 설정의 리뷰어 카드와 같다
+        <Banner
+          variant="warning"
+          action={{
+            label: "AI 팀 설정",
+            onClick: () => navigate(`/projects/${projectId}/settings/ai-team#${REVIEWER_ANCHOR}`),
+          }}
+        >
+          리뷰어가 없어 AI 작업이 완료(done)되지 않습니다 — REVIEWER 직원을 만들거나 지정하세요
+        </Banner>
+      ) : null}
       {office ? <OfficeSummary data={data} office={office} gatesHref={links.gates} /> : null}
       {office?.budget.killSwitch ? (
         <Banner variant="danger">
@@ -748,7 +760,15 @@ function OfficeSummary({ data, office, gatesHref }: { data: OfficeData; office: 
       </SummaryItem>
       <SummaryItem icon={<Wallet size={16} aria-hidden />} label="이달 비용">
         {formatUsd(office.budget.platformMonthToDateUsd)}
-        {cap !== null ? ` / ${formatUsd(cap)}` : ""}
+        {cap !== null ? <span className="ai-office-summary-cap">{` / ${formatUsd(cap)}`}</span> : null}
+        {cap !== null && cap > 0 ? (
+          <ProgressBar
+            className="ai-office-summary-budget"
+            value={Math.min(100, Math.round((office.budget.platformMonthToDateUsd / cap) * 100))}
+            variant={office.budget.platformMonthToDateUsd >= cap ? "danger" : "default"}
+            label="이달 예산 사용률"
+          />
+        ) : null}
       </SummaryItem>
       <SummaryItem icon={<Keyboard size={16} aria-hidden />} label="작업 중">
         {counts.byState.RUNNING}

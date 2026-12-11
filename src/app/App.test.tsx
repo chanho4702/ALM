@@ -160,13 +160,13 @@ describe("App 라우팅과 전역 셸", () => {
     await screen.findByRole("heading", { name: "오늘의 작업" });
 
     const resizer = within(globalNav()).getByRole("separator", { name: "사이드바 너비 조절" });
-    expect(resizer).toHaveAttribute("aria-valuenow", "260");
+    expect(resizer).toHaveAttribute("aria-valuenow", "248");
 
     resizer.focus();
     await user.keyboard("{ArrowRight}");
-    expect(resizer).toHaveAttribute("aria-valuenow", "276");
+    expect(resizer).toHaveAttribute("aria-valuenow", "264");
     await user.keyboard("{Home}");
-    expect(resizer).toHaveAttribute("aria-valuenow", "260");
+    expect(resizer).toHaveAttribute("aria-valuenow", "248");
   });
 
   it("프로젝트 내부에는 브레드크럼(프로젝트/이름)과 활성 뷰 탭이 보인다", async () => {
@@ -175,7 +175,9 @@ describe("App 라우팅과 전역 셸", () => {
 
     // 지라식: 브레드크럼은 프로젝트/이름까지, 현재 뷰는 탭이 표시
     const crumbs = await screen.findByRole("navigation", { name: "브레드크럼" });
-    expect(crumbs).toHaveTextContent("프로젝트/ALM 플랫폼");
+    // 구분자는 장식 화살표(ChevronRight, aria-hidden) — 글자는 "프로젝트" → "ALM 플랫폼" 순서
+    expect(crumbs).toHaveTextContent(/^프로젝트ALM 플랫폼$/);
+    expect(crumbs.querySelectorAll("svg[aria-hidden='true']")).toHaveLength(1);
 
     const tabs = screen.getByRole("navigation", { name: "프로젝트 뷰" });
     expect(within(tabs).getByRole("button", { name: "백로그" })).toHaveAttribute(

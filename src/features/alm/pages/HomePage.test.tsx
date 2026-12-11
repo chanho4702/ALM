@@ -42,16 +42,16 @@ describe("HomePage (For you)", () => {
     // 이어서 하기: 프로젝트 카드 + 최근 이슈 카드
     const resume = screen.getByTestId("resume-cards");
     expect(within(resume).getByText("ALM 플랫폼")).toBeInTheDocument();
-    expect(within(resume).getAllByText(/ALM-\d+ ·/).length).toBeGreaterThan(0);
+    expect(within(resume).getAllByText(/^ALM-\d+$/).length).toBeGreaterThan(0);
 
     // 기본 탭 = 추천 작업: 시드의 마감 임박 이슈(ALM-2·ALM-4, due +7일)
     const recommended = screen.getByTestId("recommended-issues");
-    expect(within(recommended).getByText(/ALM-2 ·/)).toBeInTheDocument();
-    expect(within(recommended).getByText(/ALM-4 ·/)).toBeInTheDocument();
+    expect(within(recommended).getByText("ALM-2")).toBeInTheDocument();
+    expect(within(recommended).getByText("ALM-4")).toBeInTheDocument();
     expect(within(recommended).getAllByText("마감 임박").length).toBe(2);
   });
 
-  it("이어서 하기는 한 줄(최대 4장) — 프로젝트 2장까지, 나머지는 최근 이슈", async () => {
+  it("이어서 하기는 최대 4행 — 프로젝트 2행까지, 나머지는 최근 이슈", async () => {
     renderHome();
     await screen.findByRole("heading", { name: "오늘의 작업" });
 
@@ -81,9 +81,9 @@ describe("HomePage (For you)", () => {
 
     await user.click(screen.getByRole("tab", { name: /나에게 배정됨/ }));
     const mine = await screen.findByTestId("my-issues");
-    expect(within(mine).getByText(/ALM-3 ·/)).toBeInTheDocument();
-    expect(within(mine).queryByText(/ALM-1 ·/)).not.toBeInTheDocument(); // 완료 — 지라 "나에게 배정됨"처럼 미해결만
-    expect(within(mine).queryByText(/ALM-4 ·/)).not.toBeInTheDocument(); // 박준영 담당
+    expect(within(mine).getByText("ALM-3")).toBeInTheDocument();
+    expect(within(mine).queryByText("ALM-1")).not.toBeInTheDocument(); // 완료 — 지라 "나에게 배정됨"처럼 미해결만
+    expect(within(mine).queryByText("ALM-4")).not.toBeInTheDocument(); // 박준영 담당
   });
 
   it("최근 업데이트 탭: 날짜 그룹과 함께 목록을 보여준다", async () => {
@@ -93,7 +93,7 @@ describe("HomePage (For you)", () => {
 
     await user.click(screen.getByRole("tab", { name: "최근 업데이트" }));
     const recent = await screen.findByTestId("recent-issues");
-    expect(within(recent).getAllByText(/ALM-\d+ ·/).length).toBeGreaterThan(0);
+    expect(within(recent).getAllByText(/^ALM-\d+$/).length).toBeGreaterThan(0);
     expect(within(recent).getByText("오늘")).toBeInTheDocument(); // 시드 updatedAt = now
   });
 
@@ -122,7 +122,7 @@ describe("HomePage (For you)", () => {
 
     await user.click(screen.getByRole("tab", { name: "최근 본" }));
     const viewed = await screen.findByTestId("viewed-issues");
-    const metas = within(viewed).getAllByText(/ALM-\d+ ·/).map((el) => el.textContent?.split(" ·")[0]);
+    const metas = within(viewed).getAllByText(/^ALM-\d+$/).map((el) => el.textContent);
     expect(metas).toEqual(["ALM-2", "ALM-5"]);
     expect(within(viewed).getByText("오늘")).toBeInTheDocument();
     await waitFor(async () => {
@@ -161,7 +161,7 @@ describe("HomePage (For you)", () => {
     });
     await user.click(screen.getByRole("tab", { name: "최근 본" }));
     const viewed = await screen.findByTestId("viewed-issues");
-    expect(within(viewed).getByText(/ALM-3 ·/)).toBeInTheDocument();
+    expect(within(viewed).getByText("ALM-3")).toBeInTheDocument();
 
     // "최근 본"을 보고 있는 중에 기록이 바뀌어도 바로 다시 읽는다
     await act(async () => {
@@ -169,9 +169,27 @@ describe("HomePage (For you)", () => {
     });
     await waitFor(() => {
       const metas = within(screen.getByTestId("viewed-issues"))
-        .getAllByText(/ALM-\d+ ·/)
-        .map((el) => el.textContent?.split(" ·")[0]);
+        .getAllByText(/^ALM-\d+$/)
+        .map((el) => el.textContent);
       expect(metas).toEqual(["ALM-5", "ALM-3"]);
     });
+  });
+
+  it("오늘 요약은 수치 타일이고, 행은 한 줄에 키·프로젝트·마감(아이콘+날짜)·우선순위·상태를 보여 준다", async () => {
+    renderHome();
+    await screen.findByRole("heading", { name: "오늘의 작업" });
+
+    const summary = screen.getByRole("group", { name: "오늘 요약" });
+    expect(within(summary).getAllByRole("button")).toHaveLength(3);
+
+    const recommended = screen.getByTestId("recommended-issues");
+    const row = within(recommended).getByText("ALM-2").closest("button")!;
+    expect(within(row).getByText("ALM 플랫폼")).toBeInTheDocument();
+    // 마감: 날짜 글자 앞에 접근용 "마감" — 아이콘(장식)과 함께, 7일 안이라 경고 톤
+    const due = row.querySelector(".home-row-due")!;
+    expect(due).toHaveClass("is-soon");
+    expect(due.textContent).toMatch(/^마감 \d{1,2}월 \d{1,2}일$/);
+    expect(due.querySelector("svg")).not.toBeNull();
+    expect(within(row).getByRole("img", { name: /^우선순위: / })).toBeInTheDocument();
   });
 });

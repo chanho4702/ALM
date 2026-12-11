@@ -1,11 +1,25 @@
 import { lazy, useEffect, useRef, useState } from "react";
-import { Bell, Menu, Plus, Search } from "lucide-react";
+import { Bell, Menu, PanelLeft, Plus, Search } from "lucide-react";
 import { Outlet, useLocation, useNavigate } from "react-router";
-import { Badge, Button, Modal, TopBar } from "@chanho/react";
+import { Badge, Button, Modal, ProductSwitcher, TopBar } from "@chanho/react";
+import type { ProductSwitcherProduct } from "@chanho/react";
 import type { Issue, Project, User } from "../store/types";
-import { AVATAR_CHANGED_EVENT, getCurrentUser, listNotificationInbox } from "../store/jiraStore";
+import {
+  AVATAR_CHANGED_EVENT,
+  getCurrentUser,
+  getInstalledProducts,
+  listNotificationInbox,
+  type InstalledProducts,
+} from "../store/jiraStore";
 import { INBOX_CHANGED_EVENT } from "./inboxEvents";
-import { recordProjectVisit, setUiUser } from "../store/uiStore";
+import {
+  isSideNavCollapsed,
+  listRecentProjectIds,
+  recordProjectVisit,
+  setSideNavCollapsed,
+  setUiUser,
+  UI_CHANGED_EVENT,
+} from "../store/uiStore";
 import { LazyModal } from "./LazyContent";
 import { GlobalSideNav } from "./GlobalSideNav";
 import { SettingsSideNav, isSettingsPath } from "./SettingsSideNav";
@@ -18,8 +32,6 @@ import { CommandPaletteHost } from "./CommandPaletteHost";
 import { openCommandPalette } from "./commandScope";
 import { useAuth } from "../../../auth/AuthGate";
 import "./AppShell.css";
-import wordmarkDark from "../../../assets/brand/worktrack-wordmark-dark.svg";
-import wordmarkLight from "../../../assets/brand/worktrack-wordmark-light.svg";
 
 const MOBILE_QUERY = "(max-width: 720px)";
 
@@ -35,6 +47,37 @@ function useMobileShell() {
   }, []);
   return mobile;
 }
+
+/** WorkMate(AI 팀) 화면 — 프로젝트의 AI 사무실(실행 기록·승인 포함)과 AI 팀 설정. 상단바 워드마크가 WorkMate가 된다(D3) */
+export function isWorkMatePath(pathname: string): boolean {
+  return /^\/projects\/[^/]+\/(ai-office(\/|$)|settings\/ai-team(\/|$))/.test(pathname);
+}
+
+/**
+ * 상단바 제품 전환 항목(Work 리디자인 §5.1) — 설치 옵션 `products`에서 파생한다(제품 단독 판매 전제).
+ * WorkTrack은 지금 이 앱이라 항상 있고, WorkMate는 WorkTrack 안의 AI 팀이라 WorkTrack과 함께 보인다(D4).
+ * WorkMate 진입점은 마지막으로 연 프로젝트의 AI 사무실이다(D3) — 프로젝트가 없으면 프로젝트 목록.
+ */
+export function switcherProducts(
+  installed: InstalledProducts,
+  workMateProjectId: string | undefined,
+): ProductSwitcherProduct[] {
+  return [
+    ...(installed.wiki
+      ? [{ id: "wiki", name: "WorkPage", description: "문서·스페이스 — 위키", href: "/wiki/" }]
+      : []),
+    { id: "alm", name: "WorkTrack", description: "이슈·보드·스프린트", href: "/alm/home" },
+    {
+      id: "workmate",
+      name: "WorkMate",
+      description: "AI 팀원 — 사무실·실행 기록·승인",
+      href: workMateProjectId ? `/alm/projects/${workMateProjectId}/ai-office` : "/alm/projects",
+    },
+  ];
+}
+
+/** 설치 옵션을 읽기 전·못 읽었을 때 — 지금 앱(WorkTrack·WorkMate)만 */
+const ONLY_THIS_APP: InstalledProducts = { wiki: false, alm: true, board: false, agent: false };
 
 const CreateIssueModal = lazy(() =>
   import("./CreateIssueModal").then((module) => ({ default: module.CreateIssueModal })),
@@ -65,6 +108,10 @@ export function AppShell({ projects }: AppShellProps) {
   const mobile = useMobileShell();
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false);
+  const [installed, setInstalled] = useState<InstalledProducts>(ONLY_THIS_APP);
+  /** WorkMate 진입점 — 지금 프로젝트, 없으면 최근 방문 프로젝트 */
+  const [lastProjectId, setLastProjectId] = useState<string | undefined>(undefined);
+  const [navCollapsed, setNavCollapsed] = useState(false);
   const shellRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -86,13 +133,22 @@ export function AppShell({ projects }: AppShellProps) {
         setUiUser(user.id);
         setMe(user);
       });
+    // 사이드바 접힘 — 상단바 토글의 aria-expanded가 사이드바 자체 토글과 같은 값을 보게 구독한다
+    const loadNavState = () => {
+      void isSideNavCollapsed().then(setNavCollapsed);
+      void listRecentProjectIds().then((ids) => setLastProjectId((current) => current ?? ids[0]));
+    };
     loadMe();
     reloadNotifications();
+    loadNavState();
+    void getInstalledProducts().then((products) => setInstalled({ ...products, alm: true }));
     window.addEventListener(AVATAR_CHANGED_EVENT, loadMe);
     window.addEventListener(INBOX_CHANGED_EVENT, reloadNotifications);
+    window.addEventListener(UI_CHANGED_EVENT, loadNavState);
     return () => {
       window.removeEventListener(AVATAR_CHANGED_EVENT, loadMe);
       window.removeEventListener(INBOX_CHANGED_EVENT, reloadNotifications);
+      window.removeEventListener(UI_CHANGED_EVENT, loadNavState);
     };
   }, []);
 
@@ -102,7 +158,9 @@ export function AppShell({ projects }: AppShellProps) {
 
   // 프로젝트 방문 기록 → 홈의 최근 작업 재개 데이터
   useEffect(() => {
-    if (currentProject) void recordProjectVisit(currentProject.id);
+    if (!currentProject) return;
+    setLastProjectId(currentProject.id);
+    void recordProjectVisit(currentProject.id);
   }, [currentProject?.id]);
 
   const openSearch = () => {
@@ -139,13 +197,35 @@ export function AppShell({ projects }: AppShellProps) {
     navigate(`/projects/${issue.projectId}/issues?issue=${issue.key}`);
   };
 
+  const workMate = isWorkMatePath(location.pathname);
+  const products = switcherProducts(installed, lastProjectId ?? projects[0]?.id);
+  /** 같은 앱 안(WorkTrack ↔ WorkMate)은 새로 고침 없이 라우터로, WorkPage는 링크 그대로 */
+  const navigateProduct = (product: ProductSwitcherProduct, event: { preventDefault: () => void }) => {
+    if (!product.href.startsWith("/alm/")) return;
+    event.preventDefault();
+    navigate(product.href.slice("/alm".length));
+  };
+  const showNavToggle = !mobile && !isSettingsPath(location.pathname);
   const brand = (
-    <button type="button" className="jira-brand jira-brand-link" onClick={() => navigate("/")}>
-      {/* 제품 워드마크(WorkTrack) — 라이트·다크 두 판 중 루트 [data-theme]에 맞는 하나만 CSS가 보인다.
-          숨은 쪽은 display:none이라 접근성 이름도 "WorkTrack" 하나로 남는다. */}
-      <img className="jira-brand-logo jira-brand-logo-light" src={wordmarkLight} alt="WorkTrack" width={125} height={28} />
-      <img className="jira-brand-logo jira-brand-logo-dark" src={wordmarkDark} alt="WorkTrack" width={125} height={28} />
-    </button>
+    <span className="alm-topbar-brand">
+      {showNavToggle ? (
+        <Button
+          variant="ghost"
+          iconOnly
+          className="topbar-icon"
+          iconBefore={<PanelLeft size={18} aria-hidden="true" />}
+          aria-label="사이드바 접기/펴기"
+          aria-expanded={!navCollapsed}
+          title={navCollapsed ? "사이드바 펼치기" : "사이드바 접기"}
+          onClick={() => void setSideNavCollapsed(!navCollapsed)}
+        />
+      ) : null}
+      <ProductSwitcher
+        current={workMate ? "workmate" : "alm"}
+        products={products}
+        onNavigate={navigateProduct}
+      />
+    </span>
   );
   const createAction = projects.length > 0 ? (
     <Button iconBefore={<Plus size={16} aria-hidden="true" />} onClick={() => setCreateOpen(true)}>
@@ -195,7 +275,7 @@ export function AppShell({ projects }: AppShellProps) {
       onClick={openNotifications}
     >
       <Bell size={18} />
-      {unreadCount > 0 ? <Badge appearance="danger">{unreadCount}</Badge> : null}
+      {unreadCount > 0 ? <Badge appearance="point">{unreadCount}</Badge> : null}
     </Button>
   );
   const accountActions = (

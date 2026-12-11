@@ -2,7 +2,7 @@ import { ProjectRealtimeProvider, RealtimeStatusBadge } from "./realtime/Project
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router";
 import { Button, Dropdown, Lozenge } from "@chanho/react";
-import { Check, ChevronDown, ExternalLink, MoreHorizontal, Star } from "lucide-react";
+import { Building2, Check, ChevronDown, ChevronRight, ExternalLink, MoreHorizontal, Star } from "lucide-react";
 import type { Project, ProjectShortcut } from "../store/types";
 import { listProjectShortcuts } from "../store/jiraStore";
 import { SHORTCUTS_CHANGED_EVENT } from "./ProjectShortcutsPanel";
@@ -71,7 +71,7 @@ export function ProjectLayout({ projects, onProjectsChanged }: ProjectLayoutProp
         <button type="button" onClick={() => navigate("/projects")}>
           프로젝트
         </button>
-        <span aria-hidden>/</span>
+        <ChevronRight size={12} aria-hidden />
         <span aria-current="page">{current.name}</span>
       </nav>
 
@@ -206,6 +206,8 @@ function ProjectTabs({
           aria-current={active === tab.id ? "page" : undefined}
           onClick={() => onSelect(tab.id)}
         >
+          {/* AI 사무실(WorkMate 진입)만 아이콘을 단다 — 다른 제품 문맥으로 넘어간다는 표시(Work 리디자인 §5.3) */}
+          {tab.id === "ai-office" ? <Building2 size={14} aria-hidden /> : null}
           {tab.label}
         </button>
       ))}

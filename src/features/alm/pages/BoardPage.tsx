@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isDuplicateSubmit } from "../store/mapping";
-import { MoreHorizontal } from "lucide-react";
+import { CalendarX2, Clock, Kanban, Layers, MoreHorizontal, RefreshCw, Timer, Users, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
 import {
@@ -613,17 +613,20 @@ export function BoardPage() {
       <div className="board-toolbar">
         <div className="board-toolbar-title">
           <strong className="board-name">{board.name}</strong>
-          <Lozenge appearance={board.type === "scrum" ? "info" : "success"}>
+          <Lozenge appearance={board.type === "scrum" ? "neutral" : "success"}>
+            {board.type === "scrum" ? <RefreshCw size={12} aria-hidden="true" /> : <Kanban size={12} aria-hidden="true" />}
             {BOARD_TYPE_LABELS[board.type]}
           </Lozenge>
           {board.type === "scrum" && sprint ? (
             <Lozenge appearance="info" aria-label={`활성 스프린트: ${sprint.name}`}>
+              <Timer size={12} aria-hidden="true" />
               {sprint.name}
             </Lozenge>
           ) : null}
           {sprintDaysLeft !== null ? (
-            <span className="board-sprint-days">
-              {sprintDaysLeft < 0 ? `${-sprintDaysLeft}일 지남` : `${sprintDaysLeft}일 남음`}
+            <span className={sprintDaysLeft < 0 ? "board-sprint-days is-overdue" : "board-sprint-days"}>
+              {sprintDaysLeft < 0 ? <CalendarX2 size={14} aria-hidden="true" /> : <Clock size={14} aria-hidden="true" />}
+              {sprintDaysLeft < 0 ? `종료일 ${-sprintDaysLeft}일 지남` : `${sprintDaysLeft}일 남음`}
             </span>
           ) : null}
           <span className="board-toolbar-spacer" />
@@ -633,9 +636,9 @@ export function BoardPage() {
             className="visually-hidden-label board-group-select"
             value={groupBy}
             options={[
-              { value: "none", label: "그룹 없음" },
-              { value: "assignee", label: "담당자별" },
-              { value: "epic", label: "에픽별" },
+              { value: "none", label: "그룹 없음", icon: <Layers size={14} aria-hidden="true" /> },
+              { value: "assignee", label: "담당자별", icon: <Users size={14} aria-hidden="true" /> },
+              { value: "epic", label: "에픽별", icon: <Zap size={14} aria-hidden="true" /> },
             ]}
             onValueChange={(v) => setGroupBy(v as BoardSwimlane)}
           />

@@ -234,6 +234,39 @@
   gap: var(--chanho-space-200);
 }
 
+/* 보기 전환(사무실/팀 카드) — 탭 의미는 그대로, 모양은 세그먼트(Work 리디자인 §6.7) */
+.ai-office-tabs [role="tablist"] {
+  display: inline-flex;
+  gap: 2px;
+  width: max-content;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--chanho-radius-medium);
+  background: var(--chanho-color-background-neutral);
+}
+
+.ai-office-tabs [role="tab"] {
+  min-height: 28px;
+  padding: var(--chanho-space-25) var(--chanho-space-150);
+  border: 0;
+  border-radius: calc(var(--chanho-radius-medium) - 2px);
+  font-size: var(--chanho-font-size-90);
+}
+
+/* 밑줄 탭 장식(목록 바닥선·이동 밑줄·탭 밑줄)은 세그먼트에서 뺀다 */
+.ai-office-tabs [role="tablist"]::before,
+.ai-office-tabs [role="tablist"] > :not([role="tab"]),
+.ai-office-tabs [role="tab"]::after {
+  display: none;
+}
+
+.ai-office-tabs [role="tab"][aria-selected="true"] {
+  background: var(--chanho-color-background-surface-raised);
+  box-shadow: var(--chanho-shadow-100);
+  color: var(--chanho-color-text-default);
+  font-weight: var(--chanho-font-weight-semibold);
+}
+
 /* 탭 줄 오른쪽 링크(실행 기록·승인 인박스) — DOM은 탭 목록 바로 뒤라 키보드 순서가 탭 → 링크 → 요약 */
 .ai-office-links {
   position: absolute;
@@ -259,27 +292,46 @@
   }
 }
 
-/* ── 요약 바 ──────────────────────────────────────────────── */
+/* ── 요약 바 — 1px 세로 구분선의 한 카드(Work 리디자인 §6.7): 아이콘+라벨 위, 값 아래 ── */
 .ai-office-summary {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--chanho-space-300);
+  align-items: stretch;
+  gap: var(--chanho-space-150) 0;
   margin: 0;
-  padding: var(--chanho-space-150) var(--chanho-space-200);
-  border-radius: var(--chanho-radius-medium);
-  background: var(--chanho-color-background-subtle);
+  padding: var(--chanho-space-150) var(--chanho-space-100);
+  border: 1px solid var(--chanho-color-border-default);
+  border-radius: var(--chanho-radius-large);
+  background: var(--chanho-color-background-surface-raised);
 }
 
 .ai-office-summary-item {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--chanho-space-75);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  column-gap: var(--chanho-space-75);
+  row-gap: var(--chanho-space-50);
+  padding: 0 var(--chanho-space-250);
+}
+
+.ai-office-summary-item + .ai-office-summary-item {
+  border-left: 1px solid var(--chanho-color-border-default);
+}
+
+/* 마지막 갱신은 오른쪽 끝으로 */
+.ai-office-summary-item:last-child {
+  margin-left: auto;
 }
 
 .ai-office-summary-icon {
   display: inline-flex;
-  color: var(--chanho-color-text-subtle);
+  align-items: center;
+  color: var(--chanho-color-text-subtlest);
+}
+
+.ai-office-summary-icon svg {
+  width: 14px;
+  height: 14px;
 }
 
 .ai-office-summary dt {
@@ -288,13 +340,27 @@
 }
 
 .ai-office-summary dd {
-  display: inline-flex;
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--chanho-space-50);
   margin: 0;
   font-size: var(--chanho-font-size-200);
-  font-weight: var(--chanho-font-weight-semibold);
+  font-weight: var(--chanho-font-weight-bold);
   color: var(--chanho-color-text-default);
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-office-summary-cap {
+  font-size: var(--chanho-font-size-75);
+  font-weight: var(--chanho-font-weight-regular);
+  color: var(--chanho-color-text-subtle);
+}
+
+.ai-office-summary-budget {
+  flex-basis: 100%;
+  min-width: 160px;
 }
 
 .ai-office-summary-warn {
@@ -329,7 +395,8 @@
   position: relative;
   border: 1px solid var(--chanho-color-border-default);
   border-radius: var(--chanho-radius-large);
-  background: var(--office-void);
+  /* 바깥 테두리 면만 앱 면(Work 리디자인 §6.7) — 캔버스 안 픽셀 색은 그대로 */
+  background: var(--chanho-color-background-subtle);
   padding: var(--chanho-space-200);
   overflow-x: auto;
   overflow-y: hidden;
@@ -1204,29 +1271,18 @@
   align-content: start;
 }
 
+/* 팀 카드 — 앱 카드 문법(1px 선·radius.large·raised 면) + 위 4px 역할 색 띠(Work 리디자인 §6.7).
+   픽셀 아트는 초상화(OfficePortrait)와 사무실 캔버스에만 남긴다 */
 .ai-team-card {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--chanho-space-100);
   padding: calc(var(--chanho-space-200) + 4px) var(--chanho-space-200) var(--chanho-space-200);
-  border: 2px solid var(--office-frame);
-  border-radius: 0;
+  border: 1px solid var(--chanho-color-border-default);
+  border-radius: var(--chanho-radius-large);
   background: var(--chanho-color-background-surface-raised);
-  clip-path: polygon(
-    0 2px,
-    2px 2px,
-    2px 0,
-    calc(100% - 2px) 0,
-    calc(100% - 2px) 2px,
-    100% 2px,
-    100% calc(100% - 2px),
-    calc(100% - 2px) calc(100% - 2px),
-    calc(100% - 2px) 100%,
-    2px 100%,
-    2px calc(100% - 2px),
-    0 calc(100% - 2px)
-  );
+  overflow: hidden;
 }
 
 /* 롤 색 띠 — 장식(롤은 텍스트로도 표기) */
@@ -1256,8 +1312,20 @@
 
 .ai-team-card-name {
   margin: 0;
-  font-size: var(--chanho-font-size-200);
-  font-weight: var(--chanho-font-weight-semibold);
+  font-size: var(--chanho-font-size-100);
+  font-weight: var(--chanho-font-weight-bold);
+  line-height: 20px;
+}
+
+.ai-team-card-id {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: var(--chanho-space-50);
+}
+
+.ai-team-card-id > .ai-team-card-name {
+  flex-basis: 100%;
 }
 
 .ai-team-card-role {
@@ -1283,19 +1351,36 @@
   color: var(--chanho-color-text-subtle);
 }
 
+/* 활동 한 줄 — 중립 틴트 상자 */
 .ai-team-card-activity {
   margin: 0;
+  padding: var(--chanho-space-75) var(--chanho-space-100);
+  border-radius: var(--chanho-radius-medium);
+  background: var(--chanho-color-background-neutral);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   font-size: var(--chanho-font-size-75);
+  color: var(--chanho-color-text-subtle);
+}
+
+/* 비활성 직원 — 72% 불투명 */
+.ai-team-card.is-inactive {
+  opacity: 0.72;
 }
 
 .ai-team-card-actions {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  justify-content: flex-start;
   gap: var(--chanho-space-100);
   margin-top: auto;
+  padding-top: var(--chanho-space-100);
+}
+
+/* 승인 대기 직원의 승인 인박스 — 카드 폭 전체의 주 버튼 */
+.ai-team-card-actions > .ai-team-card-gate {
+  flex-basis: 100%;
 }
 
 /* ── reduced-motion(스펙 §8.3) — 움직임에 기대는 정보는 없다: RUNNING은 모니터 ON+말풍선, WAITING은 정지 ❗ ── */

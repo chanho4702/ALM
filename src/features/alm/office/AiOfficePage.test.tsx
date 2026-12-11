@@ -127,7 +127,10 @@ describe("사무실 캔버스 — 상태 매핑(목업 6인)", () => {
     renderApp(OFFICE_PATH);
     const bar = (await screen.findByText("오늘 비용")).closest("dl") as HTMLElement;
     expect(within(bar).getByText("$2.73")).toBeInTheDocument();
-    expect(within(bar).getByText("$18.40 / $50.00")).toBeInTheDocument();
+    const month = within(bar).getByText("이달 비용").nextElementSibling as HTMLElement;
+    expect(month).toHaveTextContent("$18.40 / $50.00");
+    // 상한이 있으면 예산 진행 막대(18.40/50 = 37%)
+    expect(within(month).getByRole("progressbar", { name: "이달 예산 사용률" })).toHaveAttribute("aria-valuenow", "37");
     expect(within(bar).getByText("가동 중")).toBeInTheDocument();
     expect(within(bar).getByRole("link", { name: "1" })).toHaveAttribute("href", `${OFFICE_PATH}/gates`);
     expect(screen.getByRole("button", { name: "승인 인박스, 대기 1건" })).toBeInTheDocument();

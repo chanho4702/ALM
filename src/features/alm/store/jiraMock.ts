@@ -386,3 +386,4 @@ export {
 } from "./mock/development";
 export { __ingestMockCommits } from "./mock/development";
 export type { MockCommitIngest } from "./mock/development";
+export { getInstalledProducts } from "./mock/platform";

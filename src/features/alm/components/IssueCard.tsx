@@ -1,8 +1,7 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Check } from "lucide-react";
+import { Check, Flag, Zap } from "lucide-react";
 import { Card, Lozenge, Tag } from "@chanho/react";
-import { Flag } from "lucide-react";
 import type { Issue, User } from "../store/types";
 import { IssueTypeGlyph } from "./IssueTypeGlyph";
 import { PriorityGlyph } from "./PriorityGlyph";
@@ -14,10 +13,18 @@ export interface IssueCardProps {
   issue: Issue;
   /** 담당자. 미지정이면 undefined → 아바타 생략 (프로필 사진은 UserAvatar가 읽는다) */
   assignee?: User;
-  /** 부모 에픽 이름 — 있으면 지라의 에픽 태그(warning Lozenge) 표시 */
+  /** 부모 에픽 이름 — 있으면 에픽 칩(번개 아이콘 + 에픽마다 다른 틴트) 표시 */
   epicName?: string;
   /** 카드 클릭 시 (이슈 상세 열기). PointerSensor distance 5로 드래그와 구분된다 */
   onOpen?: () => void;
+}
+
+/** 에픽 칩 틴트 — 에픽에 저장된 색이 없어 이름 해시로 세 틴트(연보라·노랑·초록) 중 하나를 고른다(Work 리디자인 §6.5) */
+const EPIC_TINTS = ["info", "warning", "success"] as const;
+export function epicTint(name: string): (typeof EPIC_TINTS)[number] {
+  let hash = 0;
+  for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) % 997;
+  return EPIC_TINTS[hash % EPIC_TINTS.length];
 }
 
 export function IssueCard({ issue, assignee, epicName, onOpen }: IssueCardProps) {
@@ -28,13 +35,16 @@ export function IssueCard({ issue, assignee, epicName, onOpen }: IssueCardProps)
     <Card interactive padding="sm" className={issue.flagged ? "issue-card is-flagged" : "issue-card"} onClick={onOpen}>
       <span className="issue-card-title">{issue.title}</span>
       {issue.flagged ? <IssueFlagMark /> : null}
-      {epicName ? (
-        <span className="issue-card-epic">
-          <Lozenge appearance="warning">{epicName}</Lozenge>
-        </span>
-      ) : null}
-      {issue.labels.length > 0 ? (
+      {epicName || issue.labels.length > 0 ? (
         <span className="issue-card-labels">
+          {epicName ? (
+            <span className="issue-card-epic">
+              <Lozenge appearance={epicTint(epicName)}>
+                <Zap size={12} aria-hidden="true" />
+                {epicName}
+              </Lozenge>
+            </span>
+          ) : null}
           {issue.labels.map((label) => (
             <Tag key={label} label={label} />
           ))}

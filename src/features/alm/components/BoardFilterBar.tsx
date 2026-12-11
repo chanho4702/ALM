@@ -1,4 +1,5 @@
 import { Button, Select, TextField } from "@chanho/react";
+import { Layers, Tag as TagIcon } from "lucide-react";
 import type { Issue, IssueType, User } from "../store/types";
 import { IssueTypeGlyph } from "./IssueTypeGlyph";
 import { useIssueTypes } from "./useIssueTypes";
@@ -121,7 +122,7 @@ export function BoardFilterBar({ users, labelOptions, quick, onChange }: BoardFi
         value={quick.type ?? ALL}
         options={[
           // 라벨을 시각적으로 숨겼으므로 기본 선택지가 무슨 필터인지 알려준다
-          { value: ALL, label: "모든 타입" },
+          { value: ALL, label: "모든 타입", icon: <Layers size={14} aria-hidden="true" /> },
           ...issueTypes.map((t) => ({
             value: t.id,
             label: t.name,
@@ -136,8 +137,8 @@ export function BoardFilterBar({ users, labelOptions, quick, onChange }: BoardFi
         className="visually-hidden-label board-filter-select"
         value={quick.label ?? ALL}
         options={[
-          { value: ALL, label: "모든 라벨" },
-          ...labelOptions.map((l) => ({ value: l, label: l })),
+          { value: ALL, label: "모든 라벨", icon: <TagIcon size={14} aria-hidden="true" /> },
+          ...labelOptions.map((l) => ({ value: l, label: l, icon: <TagIcon size={14} aria-hidden="true" /> })),
         ]}
         onValueChange={(v) => onChange({ ...quick, label: v === ALL ? null : v })}
       />

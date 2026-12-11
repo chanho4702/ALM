@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { Link, useNavigate } from "react-router";
-import { Button } from "@chanho/react";
+import { Button, Lozenge } from "@chanho/react";
 import { Clock, Coins, FileText, Hourglass, House, Inbox, Laptop, MessageCircle } from "lucide-react";
 import type { AgentActiveMeeting, AgentOfficePersona, AgentRunSummary } from "../store/types";
 import {
@@ -67,7 +67,7 @@ export function TeamCards({
         return (
           <article
             key={persona.id}
-            className="ai-team-card"
+            className={state === "INACTIVE" ? "ai-team-card is-inactive" : "ai-team-card"}
             aria-labelledby={nameId}
             style={{ "--card-role": `var(--office-role-${drawnRole(persona.role).toLowerCase()})` } as CSSProperties}
           >
@@ -78,9 +78,9 @@ export function TeamCards({
                   {persona.emoji ? <span aria-hidden="true">{persona.emoji} </span> : null}
                   {persona.name}
                 </h3>
-                <span className="ai-team-card-role">
+                <Lozenge appearance="neutral" className="agent-lozenge is-neutral ai-team-card-role">
                   <AgentRoleGlyph role={persona.role} size={12} />
-                </span>
+                </Lozenge>
                 <AgentStatusLozenge state={state} />
               </div>
             </div>
@@ -149,8 +149,9 @@ export function TeamCards({
             <div className="ai-team-card-actions">
               {state === "WAITING_APPROVAL" ? (
                 <Button
-                  variant="ghost"
+                  variant="primary"
                   size="small"
+                  className="ai-team-card-gate"
                   iconBefore={<Inbox size={14} aria-hidden />}
                   onClick={() => navigate(`${links.gates}?persona=${encodeURIComponent(persona.id)}`)}
                 >

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Badge, Tooltip } from "@chanho/react";
-import { Radio, WifiOff } from "lucide-react";
+import { WifiOff } from "lucide-react";
 import type { Issue, IssueStreamEvent, ProjectStreamEvent } from "../../store/types";
 import { getCurrentUser, getIssueByKey, streamProject } from "../../store/jiraStore";
 import { useReconnectingStream } from "../useReconnectingStream";
@@ -260,7 +260,7 @@ export function RealtimeStatusBadge() {
     return (
       <Tooltip content="다른 사람의 변경이 바로 반영됩니다">
         <span className="realtime-status is-live" role="status" aria-label="실시간 연결됨">
-          <Radio size={12} aria-hidden />
+          <span className="realtime-dot" aria-hidden />
           <span>실시간</span>
         </span>
       </Tooltip>

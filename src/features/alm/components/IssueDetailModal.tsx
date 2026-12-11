@@ -62,7 +62,7 @@ import { StatusTransitionButton } from "./transitions/StatusTransitionButton";
 import { IssueFlagControl } from "./IssueFlagControl";
 import { IssueFlagMark } from "./IssueCard";
 import { useIssueTypes } from "./useIssueTypes";
-import { Copy, GitBranch, GitCommitHorizontal, Lock, Plus, Star, UserRound } from "lucide-react";
+import { Archive, CalendarX2, ChevronRight, Copy, GitBranch, GitCommitHorizontal, Lock, Plus, Star, Trash2, UserRound } from "lucide-react";
 import { useLinkTypes } from "./useLinkTypes";
 import { LINK_KIND_DEFAULT, linkKindOptions, parseLinkKind, type LinkKind } from "./linkKinds";
 import { IssueAttachments } from "./IssueAttachments";
@@ -884,6 +884,19 @@ export function IssueDetailModal({ issueKey, onClose, onIssueChanged }: IssueDet
   }
 
   const doneChildren = children.filter((c) => statusKind(statuses, c.status) === "complete").length;
+  /** 하위 이슈 진행 막대(Work 리디자인 §6.6) — 완료 수치의 시각화. 서버 집계가 있으면 그것으로 */
+  const childDone = childSummary ? childSummary.done : doneChildren;
+  const childTotal = childSummary ? childSummary.total : children.length;
+  /** 마감일 지남 — 미완료 이슈만, 오늘(로컬) 기준 며칠 지났는지 */
+  const dueOverdueDays = (() => {
+    if (!issue?.dueDate || statusKind(statuses, issue.status) === "complete") return 0;
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(issue.dueDate);
+    if (!match) return 0;
+    const due = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])).getTime();
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    return Math.max(0, Math.round((today - due) / 86_400_000));
+  })();
 
   /** 워크로그 합계 — 예상 시간과 함께 진행률을 만든다 */
   const loggedHours = worklogs.reduce((sum, w) => sum + w.hours, 0);
@@ -908,9 +921,7 @@ export function IssueDetailModal({ issueKey, onClose, onIssueChanged }: IssueDet
                 <IssueTypeGlyph type={a.type} />
                 {a.key}
               </button>
-              <span aria-hidden="true" className="issue-ancestor-sep">
-                /
-              </span>
+              <ChevronRight size={14} aria-hidden="true" className="issue-ancestor-sep" />
             </span>
           ))}
           <span className="issue-ancestor-current">
@@ -979,6 +990,10 @@ export function IssueDetailModal({ issueKey, onClose, onIssueChanged }: IssueDet
           />
           {fields.description.visible ? (
           <form className="issue-description-form" onSubmit={handleDescriptionSubmit}>
+            {/* 보이는 머리 — 접근 이름은 에디터 본문의 aria-label("설명")이 갖는다(중복 낭독 방지) */}
+            <span className="issue-field-caption" aria-hidden="true">
+              설명
+            </span>
             <RichTextEditor
               label="설명"
               value={descriptionDraft}
@@ -1010,7 +1025,7 @@ export function IssueDetailModal({ issueKey, onClose, onIssueChanged }: IssueDet
                   하위 이슈{" "}
                   {children.length > 0 ? (
                     <span className="issue-relations-count">
-                      (완료 {childSummary ? childSummary.done : doneChildren}/{childSummary ? childSummary.total : children.length})
+                      (완료 {childDone}/{childTotal})
                     </span>
                   ) : null}
                 </h4>
@@ -1024,6 +1039,14 @@ export function IssueDetailModal({ issueKey, onClose, onIssueChanged }: IssueDet
                   하위 이슈
                 </Button>
               </div>
+              {childTotal > 0 ? (
+                <ProgressBar
+                  className="issue-children-progress"
+                  value={Math.round((childDone / childTotal) * 100)}
+                  variant="success"
+                  label={`하위 이슈 완료 ${childDone}/${childTotal}`}
+                />
+              ) : null}
               <ul className="issue-relation-list">
                 {children.map((child) => (
                   <li key={child.id}>
@@ -1623,6 +1646,12 @@ export function IssueDetailModal({ issueKey, onClose, onIssueChanged }: IssueDet
                 void applyPatch({ dueDate: e.target.value || null }, "마감일을 저장했습니다")
               }
             />
+            {dueOverdueDays > 0 ? (
+              <span className="issue-due-overdue">
+                <CalendarX2 size={14} aria-hidden />
+                {`${dueOverdueDays}일 지남`}
+              </span>
+            ) : null}
           </div>
           ) : null}
           {fields.components.visible && componentOptions.length > 0 ? (
@@ -1761,6 +1790,7 @@ export function IssueDetailModal({ issueKey, onClose, onIssueChanged }: IssueDet
             <Button
               variant="secondary"
               size="small"
+              iconBefore={<Archive size={14} />}
               onClick={() =>
                 void (async () => {
                   try {
@@ -1780,7 +1810,13 @@ export function IssueDetailModal({ issueKey, onClose, onIssueChanged }: IssueDet
             >
               보관
             </Button>
-            <Button variant="danger" size="small" onClick={() => setConfirmingDelete(true)}>
+            {/* 늘 떠 있는 파괴적 동작은 굵은 빨강 대신 빨강 글자 보조 버튼(D7) — 확인 대화상자는 그대로 */}
+            <Button
+              variant="danger-secondary"
+              size="small"
+              iconBefore={<Trash2 size={14} />}
+              onClick={() => setConfirmingDelete(true)}
+            >
               이슈 삭제
             </Button>
           </div>
