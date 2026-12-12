@@ -279,6 +279,9 @@ function ImportLog({ job }: { job: JiraImportJob }) {
     [job.id, severity],
   );
   useEffect(() => {
+    // 앞 조건의 줄과 다음 자리를 버린다 — 남기면 "더 보기"가 옛 자리로 새 조건을 부른다
+    setItems(null);
+    setNext(null);
     void load(null);
     return () => {
       generation.current += 1;
@@ -306,6 +309,7 @@ function ImportLog({ job }: { job: JiraImportJob }) {
       }
     >
       {error ? <Banner variant="danger">{error}</Banner> : null}
+      {items === null && !error ? <ListSkeleton label="기록 불러오는 중" rows={3} /> : null}
       {items && items.length === 0 ? <p className="jira-import-help">남은 기록이 없습니다.</p> : null}
       <ul className="jira-import-checks">
         {items?.map((item) => (

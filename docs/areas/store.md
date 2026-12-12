@@ -163,6 +163,10 @@ reset 함수로 `__resetForTest`가 초기화한다. 새 함수는 해당 도메
 목업은 경과 시간으로 진행을 계산해 새로고침해도 이어지고, 시연용 토큰 `wrong`은 거부된다.
 테스트는 `__setJiraImportMockSpeed`로 줄인다.
 
+**짝 저장은 화면이 아니라 작업의 것이다**(`jira-import/matchSaves.ts`) — 저장 줄이 모듈에 있어 단계를 옮기거나 작업 목록에
+나갔다 와도 이어진다. 글쓴이는 첫 실행 때 굳어지므로 실행·이어서 하기는 이 줄이 비고 실패가 없을 때만 열린다(서버 점검표는
+짝짓지 않은 사람을 막지 않아 대신해 주지 못한다). 작업을 바꾸는 요청은 모두 `JobDetail`의 `act` 안에서 하나씩 보낸다.
+
 ## 대량 변경 (2026-08-30)
 
 `bulkUpdateIssues(ids, patch)` / `bulkDeleteIssues(ids)` — 이슈마다 `updateIssue`/`deleteIssue`를 거쳐

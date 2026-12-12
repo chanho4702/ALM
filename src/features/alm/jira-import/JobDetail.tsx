@@ -18,11 +18,18 @@ import { Stepper } from "./Stepper";
 import { TargetStep } from "./TargetStep";
 import { useJiraImportJob } from "./useJiraImportJob";
 
-/** 단계 화면이 받는 것 — 동작은 모두 `act`를 거쳐 응답의 작업으로 화면을 바꾸고, 실패는 서버 문구 그대로 보인다 */
+/**
+ * 단계 화면이 받는 것 — 작업을 바꾸는 요청은 모두 `act` 안에서 하나씩 보내고 응답의 작업으로 화면을 바꾼다.
+ * 실패는 서버 문구 그대로 알리고, `onError`를 주면 알림 대신 그 자리에 보인다.
+ */
 export interface StepProps {
   job: JiraImportJob;
   busy: boolean;
-  act: (failTitle: string, call: () => Promise<JiraImportJob>) => Promise<JiraImportJob | null>;
+  act: (
+    failTitle: string,
+    call: () => Promise<JiraImportJob>,
+    onError?: (message: string) => void,
+  ) => Promise<JiraImportJob | null>;
   go: (step: StepId) => void;
 }
 
@@ -67,19 +74,25 @@ export function JobDetail({
     if (job.status === "RUNNING" || before === "RUNNING") open(null, undefined, true);
   }, [job, open]);
 
-  const act: StepProps["act"] = async (failTitle, call) => {
-    if (busy) return null;
+  // 상태(busy)는 다음 그리기에야 바뀐다 — 같은 순간의 두 요청은 이 값으로 막는다
+  const acting = useRef(false);
+  const act: StepProps["act"] = async (failTitle, call, onError) => {
+    if (acting.current) return null;
+    acting.current = true;
     setBusy(true);
     try {
       const next = await call();
       apply(next);
       return next;
     } catch (e) {
-      toast({ title: failTitle, description: messageOf(e), appearance: "danger" });
-      // 그 사이 작업 상태가 바뀌었다 — 최신 상태로 다시 그린다
-      if (errorStatus(e) === 409) void reload();
+      // 그 사이 작업 상태가 바뀌었다 — 최신 상태로 다시 그린다. 입력란이 사라질 수 있어 늘 알림으로 알린다
+      const stale = errorStatus(e) === 409;
+      if (onError && !stale) onError(messageOf(e));
+      else toast({ title: failTitle, description: messageOf(e), appearance: "danger" });
+      if (stale) void reload();
       return null;
     } finally {
+      acting.current = false;
       setBusy(false);
     }
   };

@@ -88,6 +88,7 @@ export async function listProjectWorklogs(
       issueId: w.issueId,
       issueKey: keys.get(w.issueId)!,
       authorId: w.authorId,
+      ...(w.importedAuthorName ? { importedAuthorName: w.importedAuthorName } : {}),
       hours: w.hours,
       comment: w.comment,
       workedOn: w.workedOn,

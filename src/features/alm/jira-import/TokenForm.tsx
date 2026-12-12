@@ -2,33 +2,28 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Banner, Button, TextField } from "@chanho/react";
 import { jiraImport } from "../store/jiraImport";
-import { errorStatus } from "../store/mapping";
 import type { StepProps } from "./JobDetail";
-import { messageOf, Section } from "./labels";
+import { Section } from "./labels";
 
 /** 원본 토큰 다시 넣기 — 작업이 끝나면 서버가 토큰을 지우고, 만료되면 작업이 멈춘다 */
-export function TokenForm({ job, act }: Pick<StepProps, "job" | "act">) {
+export function TokenForm({ job, busy, act }: Pick<StepProps, "job" | "busy" | "act">) {
   const [email, setEmail] = useState("");
   const [token, setToken] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (!token.trim() || busy) return;
-    setBusy(true);
+    setSaving(true);
     setError(null);
-    try {
-      const next = await jiraImport.setCredentials(job.id, email.trim() || null, token.trim());
-      setToken("");
-      await act("", async () => next);
-    } catch (e) {
-      // 작업 상태가 바뀌면 이 입력란이 사라질 수 있다 — 알림으로 알리고 작업을 다시 읽는다
-      if (errorStatus(e) === 409) await act("토큰을 저장하지 못했습니다", () => Promise.reject(e));
-      else setError(messageOf(e));
-    } finally {
-      setBusy(false);
-    }
+    const next = await act(
+      "토큰을 저장하지 못했습니다",
+      () => jiraImport.setCredentials(job.id, email.trim() || null, token.trim()),
+      setError,
+    );
+    if (next) setToken("");
+    setSaving(false);
   };
 
   return (
@@ -57,7 +52,7 @@ export function TokenForm({ job, act }: Pick<StepProps, "job" | "act">) {
           onChange={(e) => setToken(e.target.value)}
         />
         <div className="jira-import-actions">
-          <Button type="submit" variant="secondary" disabled={!token.trim()} loading={busy}>
+          <Button type="submit" variant="secondary" disabled={!token.trim() || busy} loading={saving}>
             확인하고 저장
           </Button>
         </div>

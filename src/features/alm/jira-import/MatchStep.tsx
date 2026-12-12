@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Banner, Button, Select, Switch, useToast } from "@chanho/react";
 import { ArrowRight, Ban, Link } from "lucide-react";
@@ -13,7 +13,6 @@ import { jiraImport } from "../store/jiraImport";
 import { resolveSettings } from "../store/jiraStore";
 import {
   JIRA_VALUE_SKIP,
-  JIRA_VALUES_MAX,
   type JiraImportValue,
   type JiraImportValues,
   type JiraValueDecision,
@@ -23,6 +22,8 @@ import type { IssueResolution, WorkflowStatus } from "../store/types";
 import { ImportProblem } from "./ImportProblem";
 import type { StepProps } from "./JobDetail";
 import { formatCount, KIND_LABELS, messageOf, Section } from "./labels";
+import { matchSavesIdle, saveMatches, useMatchSaves } from "./matchSaves";
+import { MatchSaveProblem } from "./MatchSaveProblem";
 import { PersonPicker } from "./PersonPicker";
 
 const VALUE_KINDS: JiraValueKind[] = ["TYPE", "STATUS", "PRIORITY", "RESOLUTION", "LINK_TYPE"];
@@ -39,41 +40,37 @@ export function MatchStep({ job, go }: StepProps) {
   const toast = useToast();
   const [values, setValues] = useState<JiraImportValues | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const [saving, setSaving] = useState(0);
   const [openOnly, setOpenOnly] = useState(false);
+  const saves = useMatchSaves(job.id);
   const iconOf = useValueIcons(job.target?.projectId ?? null);
 
   const load = useCallback(async () => {
     try {
+      // 저장하다 나갔다 온 길이면 그 저장까지 반영된 목록을 읽는다
+      await matchSavesIdle(job.id);
       setValues(await jiraImport.getValues(job.id));
       setError(null);
     } catch (e) {
       setError(e);
     }
   }, [job.id]);
+  // 실패가 생기거나 풀리면(다시 저장·저장된 대로 두기) 서버에 저장된 값으로 맞춘다
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, saves.failed.length]);
 
-  // 저장은 한 줄로 세운다 — 응답이 목록 전체라 순서가 뒤집히면 방금 고른 값이 옛 값으로 돌아간다
-  const queue = useRef(Promise.resolve());
+  const locked = job.status === "RUNNING";
   const save = (items: JiraValueDecision[]) => {
-    if (items.length === 0) return;
+    if (items.length === 0 || locked) return;
     // 고른 값을 먼저 보이고, 서버 응답으로 맞춘다
     setValues((prev) => prev && applyLocally(prev, items));
-    setSaving((n) => n + 1);
-    queue.current = queue.current.then(async () => {
-      try {
-        for (let at = 0; at < items.length; at += JIRA_VALUES_MAX) {
-          setValues(await jiraImport.saveValues(job.id, items.slice(at, at + JIRA_VALUES_MAX)));
-        }
-      } catch (e) {
+    saveMatches(job.id, items).then(
+      (next) => next && setValues(next),
+      (e) => {
         toast({ title: "저장하지 못했습니다", description: messageOf(e), appearance: "danger" });
-        await load();
-      } finally {
-        setSaving((n) => n - 1);
-      }
-    });
+        void load();
+      },
+    );
   };
 
   if (error !== null && values === null) return <ImportProblem inJob error={error} onRetry={() => void load()} />;
@@ -84,10 +81,10 @@ export function MatchStep({ job, go }: StepProps) {
   const valueSuggestions = suggested(valueItems);
   const peopleSuggestions = suggested(people);
   const shown = (items: JiraImportValue[]) => (openOnly ? items.filter((item) => item.target === null) : items);
-  const locked = job.status === "RUNNING";
 
   return (
     <>
+      <MatchSaveProblem jobId={job.id} />
       <div className="jira-import-toolbar">
         <p role="status">
           {values.undecided > 0 ? (
@@ -97,7 +94,7 @@ export function MatchStep({ job, go }: StepProps) {
           ) : (
             "모든 값을 짝지었습니다"
           )}
-          {saving > 0 ? " · 저장 중" : ""}
+          {saves.pending > 0 ? " · 저장 중" : ""}
         </p>
         <Switch label="안 정한 것만 보기" checked={openOnly} onCheckedChange={setOpenOnly} />
         <Button
@@ -124,7 +121,7 @@ export function MatchStep({ job, go }: StepProps) {
         }
         return (
           <Section key={kind} title={KIND_LABELS[kind]}>
-            <MatchRows items={items} onApply={(item) => save(suggested([item]))}>
+            <MatchRows items={items} disabled={locked} onApply={(item) => save(suggested([item]))}>
               {(item) => (
                 <Select
                   label={`${item.name}의 짝`}
@@ -163,7 +160,7 @@ export function MatchStep({ job, go }: StepProps) {
               <p>이미 옮긴 글의 글쓴이는 바뀌지 않습니다. 지금 짝지으면 앞으로 옮길 글에만 쓰입니다.</p>
             )}
           </div>
-          <MatchRows items={shown(people)} onApply={(item) => save(suggested([item]))}>
+          <MatchRows items={shown(people)} disabled={locked} onApply={(item) => save(suggested([item]))}>
             {(item) => (
               <PersonPicker
                 sourceName={item.name}
@@ -178,7 +175,7 @@ export function MatchStep({ job, go }: StepProps) {
       ) : null}
 
       <div className="jira-import-actions">
-        <Button disabled={values.undecided > 0 || saving > 0} onClick={() => go("run")}>
+        <Button disabled={values.undecided > 0 || saves.pending > 0 || saves.failed.length > 0} onClick={() => go("run")}>
           다음: 실행 확인
         </Button>
         {values.undecided > 0 ? <span className="jira-import-help">값을 모두 정하면 넘어갈 수 있습니다. 사람은 비워 두어도 됩니다.</span> : null}
@@ -189,10 +186,12 @@ export function MatchStep({ job, go }: StepProps) {
 
 function MatchRows({
   items,
+  disabled,
   onApply,
   children,
 }: {
   items: JiraImportValue[];
+  disabled: boolean;
   onApply: (item: JiraImportValue) => void;
   children: (item: JiraImportValue) => ReactNode;
 }) {
@@ -212,7 +211,7 @@ function MatchRows({
             <span className="jira-import-match-target">{children(item)}</span>
             <span className="jira-import-match-hint">
               {item.target === null && item.suggestion ? (
-                <Button variant="secondary" size="small" onClick={() => onApply(item)}>
+                <Button variant="secondary" size="small" disabled={disabled} onClick={() => onApply(item)}>
                   {`추천: ${item.suggestion.name}`}
                 </Button>
               ) : item.decidedBy === "AUTO" ? (

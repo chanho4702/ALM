@@ -33,7 +33,7 @@ export function SourceStep({ job, busy, act }: StepProps) {
         />
         {idle ? null : <p className="jira-import-help">진행 중에는 바꿀 수 없습니다. 끝나거나 멈춘 뒤에 바꾸세요.</p>}
       </Section>
-      {idle ? <TokenForm job={job} act={act} /> : null}
+      {idle ? <TokenForm job={job} busy={busy} act={act} /> : null}
     </>
   );
 }
@@ -81,7 +81,7 @@ export function AnalyzeStep({ job, busy, act, go }: StepProps) {
     return (
       <>
         <Banner variant="danger">{job.errorMessage ?? "원본 점검을 끝내지 못했습니다."}</Banner>
-        {needsToken(job) ? <TokenForm job={job} act={act} /> : null}
+        {needsToken(job) ? <TokenForm job={job} busy={busy} act={act} /> : null}
         <div className="jira-import-actions">
           <Button disabled={!job.hasToken} loading={busy} onClick={again}>
             다시 점검
@@ -133,7 +133,7 @@ export function AnalyzeStep({ job, busy, act, go }: StepProps) {
         ) : null}
       </div>
       {job.runNo === 0 && !job.hasToken ? (
-        <TokenForm job={job} act={act} />
+        <TokenForm job={job} busy={busy} act={act} />
       ) : null}
     </>
   );

@@ -117,7 +117,16 @@ function settle(job: MockJob): void {
     job.status = "READY";
     job.syncedAt = new Date().toISOString();
   }
-  if (job.status === "RUNNING" && fractionOf(job) >= 1) finish(job);
+  if (job.status !== "RUNNING") return;
+  const target = targetOf(load(), job);
+  if (!target || target.archivedAt) {
+    // 이슈는 끝에 한꺼번에 쓴다 — 아직 쓴 것이 없으니 진행도 처음부터다
+    job.status = "PAUSED";
+    job.elapsed = 0;
+    job.stopped = { code: "ALM_TARGET_GONE", message: "대상 프로젝트를 쓸 수 없습니다 — 지워졌거나 보관됐습니다" };
+  } else if (fractionOf(job) >= 1) {
+    finish(job);
+  }
 }
 
 function finish(job: MockJob): void {
@@ -146,6 +155,8 @@ function withJob<T>(id: string, work: (job: MockJob, state: MockState) => T): T 
   const job = state.jobs.find((j) => j.id === id);
   if (!job) throw new ApiError(404, `Jira 이관 작업을 찾을 수 없습니다: ${id}`);
   settle(job);
+  // 여기서 이슈를 이미 썼을 수 있다 — 아래 동작이 거절돼도 끝난 것은 남겨야 다음에 또 쓰지 않는다
+  write(state);
   const result = work(job, state);
   write(state);
   return result;
@@ -230,8 +241,8 @@ function view(job: MockJob): JiraImportJob {
     runMode: job.runMode,
     progress: progressOf(job),
     logCounts: { ERROR: having("ERROR"), WARN: having("WARN"), INFO: having("INFO") },
-    errorCode: resting ? "JIRA_THROTTLED" : null,
-    errorMessage: resting ? "원본 Jira가 요청 속도를 제한하고 있습니다" : null,
+    errorCode: resting ? "JIRA_THROTTLED" : (job.stopped?.code ?? null),
+    errorMessage: resting ? "원본 Jira가 요청 속도를 제한하고 있습니다" : (job.stopped?.message ?? null),
     retryAt: resting ? new Date(job.since - job.elapsed + speed.runMs * 0.42).toISOString() : null,
     createdAt: job.createdAt,
     runStartedAt: job.runStartedAt,
@@ -597,6 +608,7 @@ const api: JiraImportApi = {
       if (job.status !== "PAUSED") throw conflict("지금은 시작할 수 없는 상태입니다 — 화면을 새로 고치세요");
       job.since = Date.now();
       job.status = "RUNNING";
+      job.stopped = null;
     });
   },
 

@@ -38,6 +38,8 @@ export interface MockJob {
   runStartedAt: string | null;
   syncedAt: string | null;
   finishedAt: string | null;
+  /** 스스로 멈춘 이유 — 이어서 하면 지운다 */
+  stopped?: { code: string; message: string } | null;
   /** 원본 번호 → 결과 */
   results: Record<number, { status: JiraIssueStatus; code?: string; message?: string; issueId?: string }>;
 }

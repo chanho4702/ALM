@@ -9,7 +9,7 @@ import { messageOf } from "./labels";
 const SEARCH_DEBOUNCE_MS = 250;
 const SHOWN = 20;
 
-/** 구성원 고르기 — 이름·이메일을 서버에서 찾는다(구성원이 수천 명이어도 전부 받지 않는다) */
+/** 구성원 고르기 — 이름·이메일을 서버에서 찾는다. 검색어가 없으면 서버가 전원을 주므로(사진까지 받는다) 부르지 않는다 */
 export function PersonPicker({
   sourceName,
   selectedName,
@@ -29,27 +29,23 @@ export function PersonPicker({
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
+  const q = query.trim();
   useEffect(() => {
-    if (!open) return;
+    setUsers(null);
+    setError(null);
+    if (!open || q === "") return;
     let alive = true;
-    const timer = setTimeout(
-      () => {
-        listUsers({ q: query }).then(
-          (rows) => {
-            if (!alive) return;
-            setUsers(rows);
-            setError(null);
-          },
-          (e) => alive && setError(messageOf(e)),
-        );
-      },
-      query === "" ? 0 : SEARCH_DEBOUNCE_MS,
-    );
+    const timer = setTimeout(() => {
+      listUsers({ q }).then(
+        (rows) => alive && setUsers(rows),
+        (e) => alive && setError(messageOf(e)),
+      );
+    }, SEARCH_DEBOUNCE_MS);
     return () => {
       alive = false;
       clearTimeout(timer);
     };
-  }, [open, query]);
+  }, [open, q]);
 
   const pick = (id: string | null) => {
     setOpen(false);
@@ -77,7 +73,9 @@ export function PersonPicker({
       }
     >
       <TextField ref={inputRef} label="구성원 찾기" placeholder="이름이나 이메일" value={query} onChange={(e) => setQuery(e.target.value)} />
-      {error ? (
+      {q === "" ? (
+        <p className="jira-import-help">이름이나 이메일을 적으면 찾습니다.</p>
+      ) : error ? (
         <p className="jira-import-warn" role="alert">
           {error}
         </p>

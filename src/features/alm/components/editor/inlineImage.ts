@@ -16,6 +16,9 @@ export function inlineAttachmentId(src: string | null | undefined): string | nul
  */
 const HELD_SRC = "data-inline-src";
 
+/** 노드가 될 주소 — 검사하는 값과 저장하는 값이 갈리지 않게 여기서만 고른다(붙여넣은 HTML에는 두 속성이 다 있을 수 있다) */
+const srcOf = (element: HTMLElement) => element.getAttribute("src") ?? element.getAttribute(HELD_SRC);
+
 /** 화면과 떨어진 문서의 `<img>`에 원래 주소를 되돌린다 */
 export function releaseInlineSrc(container: HTMLElement): void {
   for (const img of container.querySelectorAll(`img[${HELD_SRC}]`)) {
@@ -102,20 +105,13 @@ export const InlineImage = Node.create({
 
   addAttributes() {
     return {
-      // 주소는 parseHTML의 규칙이 읽는다(두 속성 이름)
-      src: { default: null, parseHTML: (element) => element.getAttribute("src") ?? element.getAttribute(HELD_SRC) },
+      src: { default: null, parseHTML: srcOf },
       alt: { default: "" },
     };
   },
 
   parseHTML() {
-    return ["src", HELD_SRC].map((name) => ({
-      tag: `img[${name}]`,
-      getAttrs: (element: HTMLElement) => {
-        const src = element.getAttribute(name);
-        return inlineAttachmentId(src) ? { src } : false;
-      },
-    }));
+    return [{ tag: "img", getAttrs: (element: HTMLElement) => (inlineAttachmentId(srcOf(element)) ? null : false) }];
   },
 
   renderHTML({ HTMLAttributes: { src, ...rest } }) {

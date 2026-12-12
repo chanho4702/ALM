@@ -8,6 +8,8 @@ import type { JiraImportJob, JiraImportPreflight, JiraRunMode } from "../store/m
 import { ImportProblem } from "./ImportProblem";
 import type { StepProps } from "./JobDetail";
 import { CheckLevelValue, formatCount, PHASE_LABELS, RUN_MODE_LABELS, Section } from "./labels";
+import { useMatchSaves } from "./matchSaves";
+import { MatchSaveProblem } from "./MatchSaveProblem";
 import { needsToken } from "./steps";
 import { TokenForm } from "./TokenForm";
 
@@ -33,6 +35,8 @@ function RunStart({ job, busy, act, go, initialMode }: StepProps & { initialMode
   const [skipConflicts, setSkipConflicts] = useState(false);
   const [mode, setMode] = useState<JiraRunMode>(initialMode ?? "DELTA");
   const first = job.runNo === 0;
+  const saves = useMatchSaves(job.id);
+  const saving = saves.pending > 0;
 
   const load = useCallback(async () => {
     try {
@@ -44,20 +48,23 @@ function RunStart({ job, busy, act, go, initialMode }: StepProps & { initialMode
     }
   }, [job.id]);
   useEffect(() => {
-    void load();
+    // 짝이 저장되는 중의 점검표는 옛 짝으로 만든 것이다
+    if (!saving) void load();
     // 토큰을 넣으면 점검표가 달라진다
-  }, [load, job.hasToken]);
+  }, [load, job.hasToken, saving]);
 
+  if (saving) return <ListSkeleton label="짝짓기를 저장하는 중" rows={6} />;
   if (error !== null) return <ImportProblem inJob error={error} onRetry={() => void load()} />;
   if (!preflight) return <ListSkeleton label="점검표 불러오는 중" rows={6} />;
 
   const blocks = preflight.checks.filter((check) => check.level === "BLOCK");
-  const blocked = blocks.some((check) => !(skipConflicts && check.code === "KEY_CONFLICT"));
+  const blocked = saves.failed.length > 0 || blocks.some((check) => !(skipConflicts && check.code === "KEY_CONFLICT"));
   const targetId = job.target?.projectId;
 
   return (
     <>
-      {job.hasToken ? null : <TokenForm job={job} act={act} />}
+      <MatchSaveProblem jobId={job.id} />
+      {job.hasToken ? null : <TokenForm job={job} busy={busy} act={act} />}
       <Section
         title="시작하기 전에"
         aside={
@@ -158,7 +165,7 @@ function RunStart({ job, busy, act, go, initialMode }: StepProps & { initialMode
         >
           {first ? "가져오기 시작" : `${RUN_MODE_LABELS[mode]} 가져오기`}
         </Button>
-        {blocked ? <span className="jira-import-help">'막힘'을 풀어야 시작할 수 있습니다.</span> : null}
+        {blocked && saves.failed.length === 0 ? <span className="jira-import-help">'막힘'을 풀어야 시작할 수 있습니다.</span> : null}
       </div>
     </>
   );
@@ -168,6 +175,8 @@ const PHASES: JiraImportJob["phase"][] = ["ISSUES", "RELATIONS", "VERIFY"];
 
 function RunProgress({ job, busy, act }: StepProps) {
   const p = job.progress;
+  // 멈춘 동안에는 짝을 바꿀 수 있다 — 이어서 할 때도 저장이 끝나야 한다
+  const saves = useMatchSaves(job.id);
   const finished = p.issues - p.pending;
   const paused = job.status === "PAUSED";
   const phases = job.phase === "SCAN" || (job.runMode === "DELTA" && job.runNo > 1) ? (["SCAN", ...PHASES] as const) : PHASES;
@@ -185,6 +194,7 @@ function RunProgress({ job, busy, act }: StepProps) {
 
   return (
     <>
+      <MatchSaveProblem jobId={job.id} />
       {paused ? (
         <Banner variant="warning">{job.errorMessage ?? "멈춰 두었습니다. 이어서 하면 남은 이슈부터 가져옵니다."}</Banner>
       ) : job.retryAt ? (
@@ -226,8 +236,8 @@ function RunProgress({ job, busy, act }: StepProps) {
         <div className="jira-import-actions">
           {paused ? (
             <Button
-              disabled={!job.hasToken}
-              loading={busy}
+              disabled={!job.hasToken || saves.failed.length > 0}
+              loading={busy || saves.pending > 0}
               onClick={() => void act("이어서 하지 못했습니다", () => jiraImport.resume(job.id))}
             >
               이어서 하기
@@ -246,7 +256,7 @@ function RunProgress({ job, busy, act }: StepProps) {
         )}
       </Section>
       {paused && needsToken(job) ? (
-        <TokenForm job={job} act={act} />
+        <TokenForm job={job} busy={busy} act={act} />
       ) : null}
     </>
   );

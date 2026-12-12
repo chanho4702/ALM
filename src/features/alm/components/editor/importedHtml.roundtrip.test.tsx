@@ -126,6 +126,24 @@ describe("이관된 본문의 왕복 보존", () => {
     expect(inlineAttachmentId("/api/alm/attachments/77/inline")).toBe("77");
   });
 
+  it("그림 주소 속성이 둘이면 검사한 그 값을 저장한다 — 검사하지 않은 값이 남지 않는다", async () => {
+    const good = "/api/alm/attachments/77/inline";
+    const evil = "https://t.example/p.gif";
+    for (const [src, held] of [[good, evil], [evil, good]]) {
+      const saved = await typeOneAndSave(`<p>가<img src="${src}" data-inline-src="${held}"></p>`);
+      expect(saved).not.toContain("t.example");
+    }
+    expect(await typeOneAndSave(`<p>가<img src="${good}" data-inline-src="${evil}"></p>`)).toContain(`src="${good}"`);
+  });
+
+  it("칸 합치기는 서버와 같이 1~99만 받는다 — 터무니없는 값은 합치지 않은 칸이 된다", async () => {
+    for (const bad of ["100", "100000000", "0", "-3", "1.5", "2x"]) {
+      const saved = await typeOneAndSave(`<table><tbody><tr><td colspan="${bad}" rowspan="${bad}"><p>가</p></td></tr></tbody></table>`);
+      expect(saved).toContain("<td><p>가</p></td>");
+    }
+    expect(await typeOneAndSave('<table><tbody><tr><td colspan="99"><p>가</p></td></tr></tbody></table>')).toContain('colspan="99"');
+  });
+
   it("그림만 있는 본문을 빈 본문으로 보지 않는다", () => {
     expect(isEmptyHtml('<p><img src="/api/alm/attachments/7/inline" alt="가"></p>')).toBe(false);
     expect(isEmptyHtml("<table><tbody><tr><td><p></p></td></tr></tbody></table>")).toBe(false);

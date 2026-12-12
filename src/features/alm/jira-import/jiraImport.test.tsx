@@ -4,13 +4,16 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { ToastProvider } from "@chanho/react";
 import { App } from "../../../app/App";
+import * as jiraStore from "../store/jiraStore";
 import * as orgProfile from "../components/OrgAccountGate";
 import { jiraImport } from "../store/jiraImport";
 import { __resetForTest, createProject, getIssueByKey, listAttachments, listComments, listProjects } from "../store/jiraStore";
 import { ApiError } from "../store/mapping";
+import { load, persist } from "../store/mock/db";
 import { __setJiraImportMockSpeed } from "../store/mock/jiraImport";
 import type { JiraImportJob } from "../store/model/jiraImport";
 import "./JiraImportPage";
+import { __resetMatchSavesForTest } from "./matchSaves";
 
 const BASE = "/settings/jira-import";
 const TOKEN = "secret-token-123";
@@ -48,9 +51,31 @@ async function decideAll(id: string) {
   );
 }
 
+/** 밖에서 끝내는 약속 — 느린 서버 흉내 */
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((ok, no) => {
+    resolve = ok;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+}
+
+const start = () => screen.queryByRole("button", { name: "가져오기 시작" });
+
+/** 짝짓기에서 박준영을 첫 번째로 찾은 구성원과 짝짓는다 */
+async function pickPerson(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("button", { name: /^박준영의 짝/ }));
+  await user.type(await screen.findByLabelText("구성원 찾기"), "이");
+  const people = await screen.findByRole("list", { name: "구성원" });
+  await user.click((await within(people).findAllByRole("button"))[0]);
+}
+
 beforeEach(() => {
   localStorage.clear();
   __resetForTest();
+  __resetMatchSavesForTest();
   __setJiraImportMockSpeed({ analyzeMs: 0, runMs: 0 });
 });
 
@@ -94,12 +119,17 @@ describe("Jira에서 가져오기", () => {
     await user.click(await screen.findByRole("option", { name: "옮기지 않음" }));
     expect(await screen.findByText(/모든 값을 짝지었습니다/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "박준영의 짝: 원래 이름으로 둠" }));
+    // 이름을 적기 전에는 구성원 전체를 부르지 않는다
+    const listUsers = vi.spyOn(jiraStore, "listUsers");
+    expect(await screen.findByText("이름이나 이메일을 적으면 찾습니다.")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("구성원 찾기"), "이");
     const people = await screen.findByRole("list", { name: "구성원" });
     const person = (await within(people).findAllByRole("button"))[0];
     const personName = person.textContent!.trim();
     await user.click(person);
     expect(await screen.findByRole("button", { name: /^박준영의 짝: (?!원래)/ })).toBeInTheDocument();
     expect(personName).not.toBe("");
+    expect(listUsers.mock.calls.every(([query]) => query?.q?.trim())).toBe(true);
     await waitFor(() => expect(next).toBeEnabled());
     await user.click(next);
 
@@ -219,6 +249,134 @@ describe("Jira에서 가져오기", () => {
     expect(await screen.findByText(errorMessage)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "이어서 하기" })).toBeEnabled();
     expect(screen.queryAllByLabelText("API 토큰")).toHaveLength(asks ? 1 : 0);
+  });
+
+  it("짝 저장이 끝나기 전에는 어느 길로 가도 실행할 수 없고, 창을 닫으려 하면 알린다", async () => {
+    const user = userEvent.setup();
+    const job = await jobWithTarget("DEMO");
+    await decideAll(job.id);
+    const saved = deferred<void>();
+    const real = jiraImport.saveValues;
+    vi.spyOn(jiraImport, "saveValues").mockImplementation(async (...args) => {
+      await saved.promise;
+      return real(...args);
+    });
+    const leaving = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    open(`${BASE}/${job.id}?step=match`);
+    await pickPerson(user);
+    expect(leaving()).toBe(true);
+    await user.click(screen.getByRole("button", { name: "실행" }));
+    expect(await screen.findByLabelText("짝짓기를 저장하는 중")).toBeInTheDocument();
+    expect(start()).toBeNull();
+    // 작업 목록에 나갔다 와도 같다
+    await user.click(screen.getByRole("button", { name: "작업 목록" }));
+    await user.click(within(await screen.findByRole("table", { name: "가져오기 작업" })).getByText(job.name));
+    await user.click(await screen.findByRole("button", { name: "실행" }));
+    expect(await screen.findByLabelText("짝짓기를 저장하는 중")).toBeInTheDocument();
+    await act(async () => saved.resolve());
+    await waitFor(() => expect(start()).toBeEnabled());
+    expect(leaving()).toBe(false);
+  });
+
+  it("짝 저장이 실패하면 실행을 막고 알린다 — 다시 저장하거나 저장된 대로 두면 풀린다", async () => {
+    const user = userEvent.setup();
+    const job = await jobWithTarget("DEMO");
+    await decideAll(job.id);
+    const save = vi.spyOn(jiraImport, "saveValues").mockRejectedValueOnce(new ApiError(503, "이관 서비스가 응답하지 않습니다"));
+    open(`${BASE}/${job.id}?step=match`);
+    await pickPerson(user);
+    expect(await screen.findByText(/짝 1개를 저장하지 못했습니다: 이관 서비스가 응답하지 않습니다/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "다음: 실행 확인" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "실행" }));
+    await waitFor(() => expect(start()).toBeDisabled());
+    await user.click(screen.getByRole("button", { name: "다시 저장" }));
+    await waitFor(() => expect(start()).toBeEnabled());
+    expect(save).toHaveBeenCalledTimes(2);
+    expect((await jiraImport.getValues(job.id)).items.find((i) => i.name === "박준영")?.target).not.toBeNull();
+
+    save.mockRejectedValueOnce(new ApiError(400, "없는 구성원입니다: 9"));
+    await user.click(screen.getByRole("button", { name: "짝짓기" }));
+    await pickPerson(user);
+    await user.click(await screen.findByRole("button", { name: "저장된 대로 두기" }));
+    expect(screen.getByRole("button", { name: "다음: 실행 확인" })).toBeEnabled();
+  });
+
+  it("가져오는 중에는 추천 단추도 잠근다", async () => {
+    const job = await jobWithTarget("DEMO");
+    __setJiraImportMockSpeed({ runMs: 600_000 });
+    const values = await jiraImport.getValues(job.id);
+    expect(values.items.some((i) => i.target === null && i.suggestion)).toBe(true);
+    vi.spyOn(jiraImport, "getJob").mockResolvedValue({ ...job, status: "RUNNING", runNo: 1 });
+    open(`${BASE}/${job.id}?step=match`);
+    for (const button of await screen.findAllByRole("button", { name: /^추천: / })) expect(button).toBeDisabled();
+  });
+
+  it("토큰을 바꾸는 동안 다른 변경을 보내지 않는다", async () => {
+    const user = userEvent.setup();
+    const job = await jobWithTarget("DEMO");
+    const answer = deferred<JiraImportJob>();
+    vi.spyOn(jiraImport, "setCredentials").mockReturnValue(answer.promise);
+    open(`${BASE}/${job.id}?step=source`);
+    await user.type(await screen.findByLabelText("API 토큰"), TOKEN);
+    await user.click(screen.getByRole("button", { name: "확인하고 저장" }));
+    expect(screen.getByRole("button", { name: "작업 취소" })).toBeDisabled();
+    for (const box of screen.getAllByRole("checkbox")) expect(box).toBeDisabled();
+    await act(async () => answer.reject(new ApiError(400, "원본 Jira가 로그인 정보를 거부했습니다")));
+    expect(await screen.findByText("원본 Jira가 로그인 정보를 거부했습니다")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "작업 취소" })).toBeEnabled();
+    expect(screen.getByLabelText("API 토큰")).toHaveValue(TOKEN);
+  });
+
+  it("기록 종류를 바꾸면 앞 목록과 더 보기를 비우고 새로 받는다", async () => {
+    const user = userEvent.setup();
+    const job = await jobWithTarget("DEMO");
+    vi.spyOn(jiraImport, "getJob").mockResolvedValue({ ...job, status: "COMPLETED", runNo: 1 });
+    const row = (id: string, message: string) => ({
+      id, at: "2024-03-02T01:00:00.000Z", severity: "INFO" as const, code: "X", issueKey: null, ref: null, message, sourceUrl: null,
+    });
+    const errors = deferred<{ items: ReturnType<typeof row>[]; nextAfterId: string | null }>();
+    vi.spyOn(jiraImport, "listLog").mockImplementation(async (_id, { severity }) =>
+      severity === null ? { items: [row("1", "모든 기록의 줄")], nextAfterId: "1" } : errors.promise,
+    );
+    open(`${BASE}/${job.id}?step=result`);
+    expect(await screen.findByText("모든 기록의 줄")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "더 보기" })).toBeInTheDocument();
+    await user.click(screen.getByRole("combobox", { name: "기록 고르기" }));
+    await user.click(await screen.findByRole("option", { name: /^오류/ }));
+    expect(screen.queryByText("모든 기록의 줄")).toBeNull();
+    expect(screen.queryByRole("button", { name: "더 보기" })).toBeNull();
+    await act(async () => errors.resolve({ items: [row("9", "오류 줄")], nextAfterId: null }));
+    expect(await screen.findByText("오류 줄")).toBeInTheDocument();
+  });
+
+  it("목업: 끝난 직후의 동작이 거절돼도 옮긴 이슈를 두 번 만들지 않는다", async () => {
+    const job = await jobWithTarget("DEMO");
+    await decideAll(job.id);
+    await jiraImport.run(job.id, null, false);
+    await expect(jiraImport.pause(job.id)).rejects.toThrow("실행 중인 작업만 멈출 수 있습니다");
+    await jiraImport.getJob(job.id);
+    const keys = load().issues.filter((i) => i.projectId === job.target!.projectId).map((i) => i.key);
+    expect(keys.length).toBeGreaterThan(0);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("목업: 가져오는 중에 대상이 사라지면 그 작업만 멈추고 목록은 열린다 — 되살리면 이어진다", async () => {
+    const job = await jobWithTarget("DEMO");
+    await decideAll(job.id);
+    await jiraImport.run(job.id, null, false);
+    const data = load();
+    const target = data.projects.find((p) => p.id === job.target!.projectId)!;
+    data.projects = data.projects.filter((p) => p !== target);
+    persist();
+    expect((await jiraImport.listJobs())[0]).toMatchObject({ status: "PAUSED", errorCode: "ALM_TARGET_GONE" });
+    load().projects.push(target);
+    persist();
+    await jiraImport.resume(job.id);
+    expect((await jiraImport.getJob(job.id)).status).toMatch(/^COMPLETED/);
   });
 
   it("진행 중에만 다시 묻고, 화면을 떠나면 멈춘다", async () => {

@@ -40,9 +40,16 @@ const PlainTable = Table.extend({
   },
 });
 
+/** 합칠 수 있는 칸 수 — 서버 정화기(`ImportedHtml.SPAN_COUNT`)와 같은 1~99. 붙여넣은 표의 큰 값은 ProseMirror가 그만큼 일해 화면이 멎는다 */
+const SPAN_COUNT = /^[1-9]\d?$/;
+
 /** 합치지 않은 칸에 `colspan="1"`을 붙이지 않는다 — 큰 표가 설명 글자 수 상한(5만)을 껍데기로 채우지 않게 */
 const span = (name: "colspan" | "rowspan") => ({
   default: 1,
+  parseHTML: (element: HTMLElement) => {
+    const value = element.getAttribute(name) ?? "";
+    return SPAN_COUNT.test(value) ? Number(value) : 1;
+  },
   renderHTML: (attributes: Record<string, unknown>) => (attributes[name] === 1 ? {} : { [name]: attributes[name] }),
 });
 const spans = { colspan: span("colspan"), rowspan: span("rowspan") };

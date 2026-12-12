@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { ToastProvider } from "@chanho/react";
 import { App } from "../../../app/App";
-import { __resetForTest } from "../store/jiraStore";
+import { __resetForTest, listProjectWorklogs } from "../store/jiraStore";
 import { load, persist } from "../store/mock/db";
 import { personName, safeSourceUrl } from "../store/importedPerson";
 import { issuesToCsv } from "../store/csv";
@@ -82,6 +82,13 @@ describe("가져온 사람 이름 규칙", () => {
     const summary = worklogSummary([row("1", "가", 1), row("2", "나", 3), row("3", "가", 1)], []);
     expect(summary.byAuthor.map((a) => [a.name, a.hours])).toEqual([["나", 3], ["가", 2]]);
     expect(new Set(summary.byAuthor.map((a) => a.userId)).size).toBe(2);
+  });
+
+  it("프로젝트 작업 기록 조회가 원래 이름을 싣고, 합계에 그대로 나온다", async () => {
+    seedImported(null);
+    const projectId = load().issues.find((i) => i.key === "ALM-4")!.projectId;
+    const rows = await listProjectWorklogs(projectId, { since: "2024-03-02", until: "2024-03-02" });
+    expect(worklogSummary(rows, []).byAuthor).toEqual([expect.objectContaining({ name: "박기록", hours: 2 })]);
   });
 
   it("서버 응답의 원래 이름·원본 주소를 옮기고, 없으면 필드를 만들지 않는다", () => {
