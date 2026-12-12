@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Badge, Banner, Checkbox, Radio, RadioGroup, Select, Switch } from "@chanho/react";
-import type { IssueTypeDef, TypeWorkflow, WorkflowLayout, WorkflowStatus, WorkflowTransition } from "../store/types";
+import type { IssueTypeDef, TypeWorkflow, WorkflowStatus, WorkflowTransition } from "../store/types";
 import { IssueTypeGlyph } from "./IssueTypeGlyph";
 import { StatusGlyph } from "./StatusGlyph";
 import { ValueWithIcon } from "./ValueWithIcon";
@@ -29,7 +29,7 @@ export interface TypeWorkflowEditorProps {
  */
 export function TypeWorkflowEditor({ statuses, transitions, types, value, onChange, readOnly = false }: TypeWorkflowEditorProps) {
   const [typeId, setTypeId] = useState<string>(types[0]?.id ?? "task");
-  const sorted = [...statuses].sort((a, b) => a.order - b.order);
+  const sorted = useMemo(() => [...statuses].sort((a, b) => a.order - b.order), [statuses]);
   const override = value[typeId];
   const typeLabel = types.find((t) => t.id === typeId)?.name ?? typeId;
   const set = (next: TypeWorkflow | null) => {
@@ -40,8 +40,10 @@ export function TypeWorkflowEditor({ statuses, transitions, types, value, onChan
     onChange(copy);
   };
 
-  const subset = override ? (override.statuses.length > 0 ? override.statuses : sorted.map((s) => s.id)) : sorted.map((s) => s.id);
-  const subsetStatuses = sorted.filter((s) => subset.includes(s.id));
+  // 상태 목록이 그대로인데 새 배열을 넘기면 캔버스가 자동 배치를 다시 해 카드가 튄다
+  const chosen = override?.statuses;
+  const subset = useMemo(() => (chosen && chosen.length > 0 ? chosen : sorted.map((s) => s.id)), [chosen, sorted]);
+  const subsetStatuses = useMemo(() => sorted.filter((s) => subset.includes(s.id)), [sorted, subset]);
   const missingKinds = STATUS_KINDS.filter((kind) => !subsetStatuses.some((s) => s.kind === kind));
   const mode: TransitionMode = !override || override.transitions === null ? "inherit" : override.transitions.length === 0 ? "all" : "custom";
 
@@ -142,9 +144,9 @@ export function TypeWorkflowEditor({ statuses, transitions, types, value, onChan
             </RadioGroup>
             {mode === "custom" ? (
               <WorkflowCanvas
+                key={typeId} // 고른 것·끈 전환의 기억·임시 배치가 다른 타입으로 넘어가지 않게
                 statuses={subsetStatuses}
                 transitions={override.transitions ?? []}
-                layout={{} as WorkflowLayout}
                 readOnly={readOnly}
                 onChange={(next) => set({ ...override, transitions: next })}
               />

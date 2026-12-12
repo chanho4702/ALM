@@ -228,7 +228,7 @@ export function bodyCoversAllKinds(data: JiraData, body: SettingsBody): boolean 
   return STATUS_KIND_LIST.every((kind) => kinds.has(kind));
 }
 
-/** 전환 깊은 복사 — 조건·검증·화면·후처리(C1~C3)까지 왕복한다(빠지면 저장할 때 규칙이 사라진다) */
+/** 전환 깊은 복사 — 조건·검증·화면·후처리(C1~C3)·선 모습까지 왕복한다(빠지면 저장할 때 규칙이 사라진다) */
 export function cloneTransition(t: WorkflowTransition): WorkflowTransition {
   return {
     ...t,
@@ -237,6 +237,9 @@ export function cloneTransition(t: WorkflowTransition): WorkflowTransition {
     ...(t.validators ? { validators: [...t.validators] } : {}),
     ...(t.screenFields ? { screenFields: [...t.screenFields] } : {}),
     ...(t.postFunctions ? { postFunctions: t.postFunctions.map((f) => ({ ...f })) } : {}),
+    ...(t.appearance
+      ? { appearance: { ...t.appearance, ...(t.appearance.tags ? { tags: [...t.appearance.tags] } : {}) } }
+      : {}),
   };
 }
 

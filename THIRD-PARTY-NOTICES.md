@@ -4,7 +4,7 @@
 각 패키지의 저작권 고지와 라이선스 전문은 해당 패키지 배포본(`node_modules/<패키지>/LICENSE`)과 아래 홈페이지에 있다.
 
 - 생성: `infra-settings/scripts/notices/New-FrontendNotices.ps1` (기준 `pnpm-lock.yaml` sha256 `d739bdc94a1d`)
-- 패키지 수: 247 (2026-10-24 `@tiptap/extension-task-list`·`@tiptap/extension-task-item` 2.27.2, 2026-12-12 `pretendard` 1.3.9 수동 추가 — 다음 생성 때 lock 해시와 함께 갱신)
+- 패키지 수: 245 (2026-12-12 `@dagrejs/dagre`·`@dagrejs/graphlib` 제거, 2026-10-24 `@tiptap/extension-task-list`·`@tiptap/extension-task-item` 2.27.2, 2026-12-12 `pretendard` 1.3.9 수동 추가 — 다음 생성 때 lock 해시와 함께 갱신)
 - 상표: Jira, Confluence, Atlassian은 Atlassian Pty Ltd의 상표이며 본 제품은 Atlassian과 무관합니다.
 
 ## 검토 필요 (카피레프트·소스공개·비자유·미확인 라이선스)
@@ -19,7 +19,7 @@
 | BSD-2-Clause | 1 |
 | BSD-3-Clause | 1 |
 | ISC | 17 |
-| MIT | 224 |
+| MIT | 222 |
 | MIT AND ISC | 1 |
 | OFL-1.1 | 1 |
 | Python-2.0 | 1 |
@@ -80,8 +80,6 @@
 | @chanho4702/org-admin | 0.3.0 |  | https://github.com/chanho4702/design-system#readme |
 | @chanho4702/react | 0.12.0 |  | https://github.com/chanho4702/design-system#readme |
 | @chanho4702/tokens | 0.5.1 |  | https://github.com/chanho4702/design-system#readme |
-| @dagrejs/dagre | 3.1.1 | Chris Pettitt | https://github.com/dagrejs/dagre#readme |
-| @dagrejs/graphlib | 4.0.5 | Chris Pettitt | https://github.com/dagrejs/graphlib#readme |
 | @dnd-kit/accessibility | 3.1.1 | Claudéric Demers | https://github.com/clauderic/dnd-kit#readme |
 | @dnd-kit/core | 6.3.1 | Claudéric Demers | https://github.com/clauderic/dnd-kit#readme |
 | @dnd-kit/sortable | 10.0.0 | Claudéric Demers | https://github.com/clauderic/dnd-kit#readme |

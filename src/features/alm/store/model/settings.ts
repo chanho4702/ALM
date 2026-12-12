@@ -62,6 +62,23 @@ export interface TransitionPostFunction {
   value?: ServerResolution | null;
 }
 
+/** 연결 선의 종류 — 앞의 넷은 구조에서 자동으로 판정하고, 보류·취소는 사용자가 고를 때만 나온다 */
+export type TransitionLineType = "forward" | "complete" | "back" | "reopen" | "hold" | "cancel";
+export type TransitionLineStyle = "solid" | "dashed" | "dotted";
+
+/**
+ * 연결 선의 모습(2026-12-12) — 사용자가 고른 값만 담는다. 비운 칸은 자동(종류는 구조에서, 색·모양은 종류에서).
+ * 서버는 저장·검증만 하고 전환 판정에는 쓰지 않는다. 모두 비면 null이다.
+ */
+export interface TransitionAppearance {
+  /** `complete`는 완료 의미 상태로 가는 전환에만 */
+  type?: TransitionLineType | null;
+  color?: StatusColor | null;
+  line?: TransitionLineStyle | null;
+  /** 최대 3개, 각 20자 이하, 빈 값·중복 불가 */
+  tags?: string[] | null;
+}
+
 /**
  * 워크플로 전이 — 어느 상태에서 어느 상태로 갈 수 있는가.
  * `from`이 비면 모든 상태에서 허용한다(지라의 "All statuses" 전이).
@@ -82,6 +99,8 @@ export interface WorkflowTransition {
   screenFields?: TransitionScreenField[];
   /** 전환 뒤 고정 후처리 */
   postFunctions?: TransitionPostFunction[];
+  /** 캔버스에서 그리는 모습 — 비면 자동 */
+  appearance?: TransitionAppearance | null;
 }
 
 /**
@@ -98,7 +117,10 @@ export interface TypeWorkflow {
 /** 워크플로 캔버스 노드 위치 — 상태 id(또는 `WORKFLOW_ANY_NODE`) → 좌상단 좌표 */
 export type WorkflowLayout = Record<string, { x: number; y: number }>;
 
-/** 캔버스의 가상 "모든 상태" 노드 id — 전역 전이(`from: []`)의 출발점 */
+/**
+ * 옛 캔버스의 가상 "모든 상태" 노드 id. 지금은 그리지 않지만(도착 카드의 "어디서나" 칩) 저장된 배치에 남아 있을 수
+ * 있어 읽을 때 무시하고 저장할 때 보존한다.
+ */
 export const WORKFLOW_ANY_NODE = "__any__";
 
 /**
@@ -156,7 +178,7 @@ export interface IssueFieldConfig {
 /** 설정 본문 — 스킴과 프로젝트 커스텀이 같은 형태를 공유한다 */
 export interface SettingsBody {
   statuses: WorkflowStatus[];
-  /** 캔버스에서 끌어 놓은 노드 위치. 없는 노드는 자동 배치(dagre) */
+  /** 캔버스에서 끌어 놓은 노드 위치. 없는 노드는 자동 배치한다 */
   layout?: WorkflowLayout;
   /**
    * 전이 목록. **비어 있거나 없으면 모든 이동을 허용**한다 — 기존 프로젝트가 갑자기

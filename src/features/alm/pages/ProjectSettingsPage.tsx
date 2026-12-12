@@ -523,7 +523,7 @@ export function ProjectSettingsPage({ projects, onProjectsChanged }: ProjectSett
   );
 
   const workflow = resolved ? (
-    <div className="project-settings">
+    <div className="project-settings project-settings-workflow">
       <Card padding="lg" title="워크플로 상태">
         {schemeHeader}
         {resolved.source === "custom" ? (
@@ -547,15 +547,17 @@ export function ProjectSettingsPage({ projects, onProjectsChanged }: ProjectSett
               });
             }}
           >
-            <StatusEditor value={statusesDraft} onChange={setStatusesDraft} />
             <WorkflowCanvas
+              key={currentProjectId} // 프로젝트를 오갈 때 고른 것·끈 전환의 기억이 남지 않게
               statuses={statusesDraft}
               transitions={transitionsDraft}
               layout={layoutDraft}
               onChange={setTransitionsDraft}
               onLayoutChange={setLayoutDraft}
             />
+            <StatusEditor value={statusesDraft} onChange={setStatusesDraft} />
             <TypeWorkflowEditor
+              key={`types-${currentProjectId}`}
               statuses={statusesDraft}
               transitions={transitionsDraft}
               types={issueTypes.filter((t) => resolved.body.enabledTypes.includes(t.id))}
@@ -568,6 +570,12 @@ export function ProjectSettingsPage({ projects, onProjectsChanged }: ProjectSett
           </form>
         ) : (
           <>
+            <WorkflowCanvas
+              statuses={resolved.body.statuses}
+              transitions={resolved.body.transitions ?? []}
+              layout={resolved.body.layout}
+              readOnly
+            />
             <div className="admin-scheme-preview" data-testid="statuses-readonly">
               {[...resolved.body.statuses]
                 .sort((a, b) => a.order - b.order)
@@ -578,12 +586,6 @@ export function ProjectSettingsPage({ projects, onProjectsChanged }: ProjectSett
                   </span>
                 ))}
             </div>
-            <WorkflowCanvas
-              statuses={resolved.body.statuses}
-              transitions={resolved.body.transitions ?? []}
-              layout={resolved.body.layout}
-              readOnly
-            />
             <TypeWorkflowEditor
               statuses={resolved.body.statuses}
               transitions={resolved.body.transitions ?? []}

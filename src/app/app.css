@@ -3531,156 +3531,11 @@ body {
   color: var(--chanho-color-text-subtle);
 }
 
-/* ── 워크플로 전이 편집기(@xyflow/react) ────────────────── */
-
-.workflow-canvas {
-  display: flex;
-  flex-direction: column;
-  gap: var(--chanho-space-200);
-}
-
-.workflow-flow {
-  height: 380px;
-  border: 1px solid var(--chanho-color-border-default);
-  border-radius: var(--chanho-radius-medium);
-  background: var(--chanho-color-background-subtle);
-}
-
-.workflow-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--chanho-space-150);
-}
-
-.workflow-hint {
-  font-size: var(--chanho-font-size-75);
-  color: var(--chanho-color-text-subtle);
-}
-
-/* 노드 색은 상태 카테고리 색(레지스트리)을 따른다 — 라이브러리 기본값을 쓰지 않는다 */
-/* 라이브러리 출처 표기 — 기본 회색(#999 on #f8f8f8)이 대비 2.7:1이라 토큰 색으로(다크에서도 따라 바뀜) */
-.workflow-flow .react-flow__attribution {
-  background: var(--chanho-color-background-surface);
-}
-
-.workflow-flow .react-flow__attribution a {
-  color: var(--chanho-color-text-subtle);
-}
-
-.workflow-flow .react-flow__node.workflow-node {
-  width: 160px;
-  padding: var(--chanho-space-100) var(--chanho-space-150);
-  border-radius: var(--chanho-radius-medium);
-  border: 1px solid var(--chanho-color-border-default);
-  border-left-width: 4px;
-  background: var(--chanho-color-background-surface);
-  color: var(--chanho-color-text-default);
-  font-size: var(--chanho-font-size-75);
-  font-weight: var(--chanho-font-weight-medium);
-  box-shadow: var(--chanho-shadow-100);
-}
-
-.workflow-flow .react-flow__node.workflow-node.selected,
-.workflow-flow .react-flow__node.workflow-node:hover {
-  border-color: var(--chanho-color-border-brand);
-}
-
-.workflow-flow .react-flow__node.is-info {
-  border-left-color: var(--chanho-color-background-info);
-}
-
-.workflow-flow .react-flow__node.is-success {
-  border-left-color: var(--chanho-color-background-success);
-}
-
-.workflow-flow .react-flow__node.is-warning {
-  border-left-color: var(--chanho-color-background-warning);
-}
-
-.workflow-flow .react-flow__node.is-danger {
-  border-left-color: var(--chanho-color-background-danger);
-}
-
-.workflow-flow .react-flow__node.is-neutral {
-  border-left-color: var(--chanho-color-text-subtle);
-}
-
-/* 가상 "모든 상태" 노드 — 전역 전이의 출발점, 실제 상태가 아니라 점선 */
-.workflow-flow .react-flow__node.workflow-node-any {
-  border-style: dashed;
-  border-left-width: 1px;
-  background: var(--chanho-color-background-subtle);
-  color: var(--chanho-color-text-subtle);
-  font-weight: var(--chanho-font-weight-regular);
-}
-
-.workflow-flow .react-flow__handle {
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--chanho-color-background-surface);
-  background: var(--chanho-color-border-brand);
-}
-
-.workflow-flow .react-flow__edge-path {
-  stroke: var(--chanho-color-text-subtle);
-  stroke-width: 1.5;
-}
-
-.workflow-flow .react-flow__edge.is-global .react-flow__edge-path {
-  stroke-dasharray: 6 4;
-}
-
-.workflow-flow .react-flow__edge.selected .react-flow__edge-path,
-.workflow-flow .react-flow__edge:hover .react-flow__edge-path {
-  stroke: var(--chanho-color-border-brand);
-  stroke-width: 2;
-}
-
-.workflow-flow .react-flow__arrowhead polyline {
-  stroke: var(--chanho-color-text-subtle);
-  fill: var(--chanho-color-text-subtle);
-}
+/* 워크플로 캔버스 스타일은 features/alm/components/workflow/workflow.css */
 
 /* 스킴 워크플로 편집 모달 — 캔버스가 들어가므로 넓게 */
 .status-editor-modal.status-editor-modal {
-  width: min(960px, calc(100vw - 32px));
-}
-
-.workflow-transitions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--chanho-space-100);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.workflow-transition-row {
-  display: flex;
-  align-items: center;
-  gap: var(--chanho-space-100);
-  flex-wrap: wrap;
-}
-
-.workflow-transition-from {
-  display: inline-flex;
-  gap: var(--chanho-space-50);
-  flex-wrap: wrap;
-}
-
-.workflow-add {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--chanho-space-150);
-}
-
-@media (max-width: 640px) {
-  .workflow-add {
-    grid-template-columns: minmax(0, 1fr);
-    align-items: stretch;
-  }
+  width: min(1240px, calc(100vw - 48px));
 }
 
 /* ── 타임라인(SVAR React Gantt) ─────────────────────────── */
@@ -4726,6 +4581,11 @@ th:last-child > [role="separator"] {
 .settings-main .project-settings {
   width: min(100%, 1040px);
   max-width: none;
+}
+
+/* 워크플로는 그림이라 폭이 곧 글자 크기다 — 화면이 주는 만큼 쓴다 */
+.settings-main .project-settings-workflow {
+  width: min(100%, 1680px);
 }
 
 .settings-main .project-settings-general {

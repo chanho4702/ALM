@@ -492,7 +492,6 @@ export function GlobalSettingsPage() {
           className="status-editor-modal"
         >
           <form className="project-create-form" onSubmit={handleStatusesSave}>
-            <StatusEditor value={editStatuses} onChange={setEditStatuses} />
             {/* 스킴 전이도 여기서 고친다 — 스킴을 쓰는 프로젝트는 설정 화면이 읽기 전용이라
                 여기 없으면 전이를 바꾸려고 프로젝트마다 커스텀으로 돌려야 한다 */}
             <WorkflowCanvas
@@ -502,6 +501,7 @@ export function GlobalSettingsPage() {
               onChange={setEditTransitions}
               onLayoutChange={setEditLayout}
             />
+            <StatusEditor value={editStatuses} onChange={setEditStatuses} />
             <TypeWorkflowEditor
               statuses={editStatuses}
               transitions={editTransitions}

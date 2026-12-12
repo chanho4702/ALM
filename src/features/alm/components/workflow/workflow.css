@@ -1,0 +1,1097 @@
+/*
+ * 워크플로 캔버스 — 카드·선·라벨·패널·범례·목록. 색은 전부 DS 토큰이다.
+ * 캔버스 안의 줄 높이·여백(px)은 `workflowScene.ts`의 상수와 같은 값이어야 한다 — 라벨 자리를 그 값으로 계산한다.
+ */
+
+/* 선 색 — 글자 토큰이라 라이트·다크 모두 바탕 대비 4.5:1 이상 */
+.line-color-neutral { --wf-line: var(--chanho-color-text-default); }
+.line-color-info { --wf-line: var(--chanho-color-text-info); }
+.line-color-success { --wf-line: var(--chanho-color-text-success); }
+.line-color-warning { --wf-line: var(--chanho-color-text-warning); }
+.line-color-danger { --wf-line: var(--chanho-color-text-danger); }
+
+.workflow-canvas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--chanho-space-200);
+  min-width: 0;
+}
+
+.workflow-stage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--chanho-color-border-default);
+  border-radius: var(--chanho-radius-medium);
+  background: var(--chanho-color-background-surface-raised);
+  container: workflow-stage / inline-size;
+}
+
+/* 설정 카드의 안여백까지 쓴다 — 그림은 폭이 곧 글자 크기다 */
+.project-settings-workflow .workflow-stage {
+  margin-inline: calc(-1 * var(--chanho-space-200));
+}
+
+.workflow-stage-placeholder {
+  display: grid;
+  place-items: center;
+  height: 560px;
+  border: 1px dashed var(--chanho-color-border-default);
+  border-radius: var(--chanho-radius-medium);
+  color: var(--chanho-color-text-subtle);
+}
+
+/* ── 머리줄: 점검 요약 + 도구 ── */
+
+.workflow-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--chanho-space-50) var(--chanho-space-200);
+  padding: var(--chanho-space-75) var(--chanho-space-100) var(--chanho-space-75) var(--chanho-space-150);
+}
+
+.workflow-summary,
+.workflow-check,
+.workflow-tools,
+.workflow-legend,
+.workflow-legend-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.workflow-summary {
+  gap: var(--chanho-space-50) var(--chanho-space-150);
+  font-size: var(--chanho-font-size-90);
+}
+
+.workflow-summary-count {
+  font-weight: var(--chanho-font-weight-semibold);
+}
+
+.workflow-check {
+  gap: var(--chanho-space-50);
+  color: var(--chanho-color-text-subtle);
+}
+
+.workflow-check.is-ok svg {
+  color: var(--chanho-color-text-success);
+}
+
+.workflow-check.is-warning {
+  color: var(--chanho-color-text-warning);
+}
+
+.workflow-check-item {
+  min-height: 24px;
+  padding: 0 var(--chanho-space-75);
+  border: 0;
+  border-radius: var(--chanho-radius-small);
+  background: var(--chanho-color-background-warning-subtle);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.workflow-check-item:hover {
+  text-decoration: underline;
+}
+
+.workflow-tools {
+  gap: var(--chanho-space-25);
+}
+
+.workflow-zoom {
+  min-width: 40px;
+  text-align: center;
+  font-size: var(--chanho-font-size-75);
+  font-variant-numeric: tabular-nums;
+  color: var(--chanho-color-text-subtle);
+}
+
+.workflow-tools-line {
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--chanho-space-50);
+  background: var(--chanho-color-border-default);
+}
+
+/* ── 범례(거르기) ── */
+
+.workflow-legend {
+  gap: var(--chanho-space-50);
+  padding: 0 var(--chanho-space-100) var(--chanho-space-100);
+}
+
+.workflow-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--chanho-space-75);
+  min-height: 28px;
+  padding: 0 var(--chanho-space-100);
+  border: 1px solid transparent;
+  border-radius: var(--chanho-radius-small);
+  background: none;
+  color: var(--chanho-color-text-default);
+  font: inherit;
+  font-size: var(--chanho-font-size-90);
+  cursor: pointer;
+}
+
+.workflow-legend-item.is-tag {
+  padding: 0 var(--chanho-space-25);
+}
+
+.workflow-legend-any {
+  padding: 0 var(--chanho-space-75);
+  border: 1px solid currentcolor;
+  border-radius: var(--chanho-radius-full);
+  line-height: 18px;
+}
+
+.workflow-legend-item:hover {
+  background: var(--chanho-color-background-neutral-hovered);
+}
+
+.workflow-legend-item[aria-pressed="true"] {
+  border-color: var(--chanho-color-border-selected);
+  background: var(--chanho-color-background-selected);
+  color: var(--chanho-color-text-selected);
+}
+
+.workflow-legend-note {
+  gap: var(--chanho-space-50);
+  margin-left: var(--chanho-space-75);
+  font-size: var(--chanho-font-size-75);
+  color: var(--chanho-color-text-subtle);
+}
+
+.workflow-sample {
+  flex: none;
+}
+
+.workflow-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--chanho-radius-full);
+  background: var(--wf-line);
+}
+
+.workflow-icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.workflow-type {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--chanho-space-50);
+  color: var(--wf-line);
+  font-weight: var(--chanho-font-weight-medium);
+  white-space: nowrap;
+}
+
+/* ── 캔버스 ── */
+
+.workflow-body {
+  position: relative;
+  border-top: 1px solid var(--chanho-color-border-default);
+}
+
+.workflow-flow {
+  height: 560px;
+  background: var(--chanho-color-background-subtle);
+}
+
+.workflow-flow .react-flow {
+  --xy-background-color: transparent;
+  --xy-background-pattern-color: var(--chanho-color-border-default);
+  font-family: inherit;
+}
+
+/* 라이브러리 출처 표기 — 기본 회색은 대비 2.7:1이라 토큰 색으로(다크에서도 따라 바뀜) */
+.workflow-flow .react-flow__attribution {
+  background: var(--chanho-color-background-surface);
+}
+
+.workflow-flow .react-flow__attribution a {
+  color: var(--chanho-color-text-subtle);
+}
+
+/* 의미 구간 */
+.workflow-band {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.workflow-band.is-active {
+  background: var(--chanho-color-background-neutral);
+  opacity: 0.75;
+}
+
+.workflow-band-title {
+  position: absolute;
+  top: var(--chanho-space-100);
+  left: var(--chanho-space-150);
+  z-index: 5;
+  font-size: var(--chanho-font-size-90);
+  font-weight: var(--chanho-font-weight-semibold);
+  line-height: 20px;
+  color: var(--chanho-color-text-subtle);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ── 상태 카드 ── */
+
+.workflow-card {
+  --wf-accent: var(--chanho-color-text-subtle);
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  width: 100%;
+  height: 100%;
+  padding: 7px 9px;
+  border: 1px solid color-mix(in srgb, var(--wf-accent) 55%, transparent);
+  border-radius: var(--chanho-radius-medium);
+  background:
+    linear-gradient(color-mix(in srgb, var(--wf-accent) 8%, transparent) 0 0),
+    var(--chanho-color-background-surface-raised);
+  color: var(--chanho-color-text-default);
+  box-shadow: var(--chanho-shadow-100);
+  text-align: left;
+}
+
+.workflow-card.is-info { --wf-accent: var(--chanho-color-text-info); }
+.workflow-card.is-success { --wf-accent: var(--chanho-color-text-success); }
+.workflow-card.is-warning { --wf-accent: var(--chanho-color-text-warning); }
+.workflow-card.is-danger { --wf-accent: var(--chanho-color-text-danger); }
+
+.workflow-card-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.workflow-card-category {
+  overflow: hidden;
+  font-size: var(--chanho-font-size-90);
+  line-height: 17px;
+  color: var(--chanho-color-text-subtle);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflow-card-name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--chanho-font-size-200);
+  font-weight: var(--chanho-font-weight-semibold);
+  line-height: 19px;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.workflow-card-warning {
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--chanho-color-text-warning);
+  border-radius: var(--chanho-radius-full);
+  background: var(--chanho-color-background-surface-raised);
+  color: var(--chanho-color-text-warning);
+}
+
+.workflow-flow .react-flow__node {
+  border-radius: var(--chanho-radius-medium);
+  cursor: pointer;
+  transition: opacity var(--chanho-motion-duration-fast) var(--chanho-motion-easing-standard);
+}
+
+.workflow-flow .react-flow__node:hover .workflow-card {
+  border-color: var(--wf-accent);
+  box-shadow: var(--chanho-shadow-200);
+}
+
+.workflow-flow .react-flow__node.selected .workflow-card {
+  border-color: var(--chanho-color-border-selected);
+  box-shadow: 0 0 0 1px var(--chanho-color-border-selected);
+}
+
+.workflow-flow .react-flow__node:focus-visible {
+  outline: none;
+  box-shadow: var(--chanho-focus-ring);
+}
+
+.workflow-flow .react-flow__node.is-dim {
+  opacity: 0.35;
+}
+
+/* 손잡이 — 호버·포커스·연결 중에만. 크기는 WorkflowStage의 HANDLES와 같은 값 */
+.workflow-flow .react-flow__handle {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--chanho-color-background-surface-raised);
+  background: var(--chanho-color-border-selected);
+  opacity: 0;
+}
+
+.workflow-flow.is-readonly .react-flow__handle {
+  visibility: hidden;
+}
+
+.workflow-flow .react-flow__node:hover .react-flow__handle,
+.workflow-flow .react-flow__node:focus-visible .react-flow__handle,
+.workflow-flow .react-flow__node.selected .react-flow__handle,
+.workflow-flow .react-flow__handle.connectingfrom,
+.workflow-flow .react-flow__handle.connectionindicator.connectingto,
+.workflow-flow .react-flow:has(.react-flow__connection) .react-flow__handle.target {
+  opacity: 1;
+}
+
+.workflow-flow .react-flow__connection-path {
+  stroke: var(--chanho-color-border-selected);
+  stroke-width: 2;
+}
+
+/* 어디서나 — 카드 아래에 매단 칩. 줄 높이는 globalHang()과 같은 값 */
+.workflow-global {
+  position: absolute;
+  top: calc(100% - 8px);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 164px;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+.workflow-global-chip {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px;
+  border: 1.5px solid var(--wf-line);
+  border-radius: var(--chanho-radius-full);
+  background: var(--chanho-color-background-surface-raised);
+  color: var(--wf-line);
+  font-size: var(--chanho-font-size-90);
+  font-weight: var(--chanho-font-weight-semibold);
+  white-space: nowrap;
+}
+
+.workflow-global.is-dashed .workflow-global-chip { border-style: dashed; }
+.workflow-global.is-dotted .workflow-global-chip { border-style: dotted; }
+
+.workflow-global:hover .workflow-global-chip {
+  box-shadow: var(--chanho-shadow-200);
+}
+
+.workflow-global-name {
+  overflow: hidden;
+  max-width: 100%;
+  height: 20px;
+  color: var(--wf-line);
+  font-size: var(--chanho-font-size-100);
+  font-weight: var(--chanho-font-weight-semibold);
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── 선 ── */
+
+.workflow-line-path,
+.workflow-line-halo,
+.workflow-line-flow,
+.workflow-line-hit {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.workflow-line-path {
+  stroke: var(--wf-line);
+  stroke-width: 1.75;
+}
+
+.workflow-line.is-spine .workflow-line-path {
+  stroke-width: 2.5;
+}
+
+.workflow-line-end {
+  fill: none;
+  stroke: var(--wf-line);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.workflow-line-end.is-filled {
+  fill: var(--wf-line);
+  stroke-width: 1;
+}
+
+.workflow-line-hit {
+  stroke: transparent;
+  stroke-width: 18;
+  pointer-events: stroke;
+}
+
+.workflow-line-halo {
+  stroke: var(--wf-line);
+  stroke-width: 10;
+  opacity: 0.18;
+}
+
+.workflow-line.is-active .workflow-line-path {
+  stroke-width: 3;
+}
+
+.workflow-line.is-dim {
+  opacity: 0.16;
+}
+
+.workflow-line.is-live .workflow-line-path {
+  opacity: 0.55;
+}
+
+/* 흐름 방향 — 실선은 바탕색 점이, 파선·점선은 제 무늬가 도착 쪽으로 흐른다. 거리는 LINE_DASH 한 주기의 배수다 */
+.workflow-line.is-active :is(.is-dashed, .is-dotted) {
+  animation: workflow-dash 900ms linear infinite;
+}
+
+.workflow-line.is-active .is-dashed { --wf-dash: 30px; }
+.workflow-line.is-active .is-dotted { --wf-dash: 28px; }
+
+@keyframes workflow-dash {
+  from { stroke-dashoffset: var(--wf-dash); }
+  to { stroke-dashoffset: 0; }
+}
+
+.workflow-line-flow {
+  stroke: var(--chanho-color-background-surface-raised);
+  stroke-width: 2;
+  stroke-dasharray: 0.1 23.9;
+  animation: workflow-flow 900ms linear infinite;
+}
+
+@keyframes workflow-flow {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+
+/* ── 선 라벨 — 이름 → 규칙 → 태그 ── */
+
+.workflow-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 3px 7px;
+  border: 1px solid color-mix(in srgb, var(--wf-line) 40%, transparent);
+  border-radius: 6px;
+  background: var(--chanho-color-background-surface-raised);
+  color: var(--chanho-color-text-subtle);
+  font-size: var(--chanho-font-size-90);
+  line-height: 18px;
+  white-space: nowrap;
+  pointer-events: all;
+  cursor: pointer;
+}
+
+.workflow-label.is-active {
+  border-color: var(--wf-line);
+  box-shadow: var(--chanho-shadow-200);
+  z-index: 1;
+}
+
+/* 바탕은 두고 글자만 흐리게 — 통째로 흐리면 뒤의 선이 글자를 긋고 지나간다 */
+.workflow-label.is-dim {
+  border-color: var(--chanho-color-border-default);
+  background: var(--chanho-color-background-subtle);
+}
+
+.workflow-label.is-dim > * {
+  opacity: 0.3;
+}
+
+.workflow-label-name {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  max-width: 168px;
+  height: 20px;
+  color: var(--wf-line);
+  font-size: var(--chanho-font-size-100);
+  font-weight: var(--chanho-font-weight-semibold);
+}
+
+.workflow-label-name.is-auto {
+  font-weight: var(--chanho-font-weight-medium);
+}
+
+.workflow-label-name > span:last-child,
+.workflow-label-rule > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.workflow-label-rule {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--chanho-color-text-subtle);
+  font-size: var(--chanho-font-size-90);
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.workflow-label.is-block,
+.workflow-label.is-name {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+}
+
+.workflow-label.is-icon {
+  justify-content: center;
+  padding: 0;
+  color: var(--wf-line);
+}
+
+/* 선을 사이에 두고 위에 이름, 아래에 규칙 */
+.workflow-label.is-stacked {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.workflow-label.is-stacked .workflow-label-name {
+  justify-content: center;
+  max-width: 100%;
+  margin-bottom: 12px;
+}
+
+.workflow-label.is-stacked .workflow-label-rule {
+  display: block;
+  max-width: 100%;
+  max-height: 36px;
+  overflow: hidden;
+  text-align: center;
+  white-space: normal;
+  word-break: keep-all;
+}
+
+.workflow-label.is-stacked .workflow-label-rule .workflow-icon {
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
+.workflow-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.workflow-label .workflow-tags,
+.workflow-global .workflow-tags {
+  flex-wrap: nowrap;
+  height: 20px;
+}
+
+.workflow-tag {
+  padding: 0 7px;
+  border-radius: var(--chanho-radius-full);
+  background: color-mix(in srgb, var(--chanho-color-text-default) 9%, transparent);
+  color: var(--chanho-color-text-default);
+  font-size: var(--chanho-font-size-75);
+  font-weight: var(--chanho-font-weight-medium);
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.workflow-tag-more {
+  font-size: var(--chanho-font-size-75);
+  color: var(--chanho-color-text-subtle);
+}
+
+/* ── 패널 ── */
+
+.workflow-panel-slot {
+  position: absolute;
+  top: var(--chanho-space-100);
+  right: var(--chanho-space-100);
+  bottom: var(--chanho-space-100);
+  width: 304px;
+  pointer-events: none;
+}
+
+.workflow-panel {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--chanho-space-150);
+  max-height: 100%;
+  padding: var(--chanho-space-150) var(--chanho-space-200) var(--chanho-space-200);
+  overflow-y: auto;
+  border-radius: var(--chanho-radius-medium);
+  background: var(--chanho-color-background-surface-raised);
+  box-shadow: var(--chanho-shadow-overlay);
+  font-size: var(--chanho-font-size-100);
+  pointer-events: auto;
+}
+
+.workflow-panel-close {
+  position: absolute;
+  top: var(--chanho-space-100);
+  right: var(--chanho-space-100);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--chanho-radius-small);
+  background: none;
+  color: var(--chanho-color-text-subtle);
+  cursor: pointer;
+}
+
+.workflow-panel-close:hover {
+  background: var(--chanho-color-background-neutral-hovered);
+}
+
+.workflow-panel-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--chanho-space-50);
+  padding-right: var(--chanho-space-300);
+}
+
+.workflow-panel-kicker {
+  font-size: var(--chanho-font-size-90);
+  color: var(--chanho-color-text-subtle);
+}
+
+.workflow-panel-title {
+  display: flex;
+  align-items: center;
+  gap: var(--chanho-space-75);
+  margin: 0;
+  font-size: var(--chanho-font-size-200);
+  font-weight: var(--chanho-font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.workflow-panel-route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--chanho-space-25) var(--chanho-space-50);
+  margin: 0;
+}
+
+.workflow-panel-route > svg {
+  flex: none;
+  color: var(--chanho-color-text-subtle);
+}
+
+.workflow-panel-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--chanho-space-50);
+  min-height: 24px;
+  padding: 0 var(--chanho-space-50);
+  border: 0;
+  border-radius: var(--chanho-radius-small);
+  background: var(--chanho-color-background-neutral);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.workflow-panel-status:hover {
+  background: var(--chanho-color-background-neutral-hovered);
+}
+
+.workflow-panel-note,
+.workflow-panel-warning,
+.workflow-panel-notice {
+  margin: 0;
+  font-size: var(--chanho-font-size-90);
+  color: var(--chanho-color-text-subtle);
+}
+
+.workflow-panel-warning {
+  display: flex;
+  align-items: center;
+  gap: var(--chanho-space-50);
+  color: var(--chanho-color-text-warning);
+}
+
+.workflow-panel-notice {
+  padding: var(--chanho-space-75) var(--chanho-space-100);
+  border-radius: var(--chanho-radius-small);
+  background: var(--chanho-color-background-info-subtle);
+  color: var(--chanho-color-text-default);
+}
+
+.workflow-segments {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  gap: var(--chanho-space-25);
+  padding: var(--chanho-space-25);
+  border-radius: var(--chanho-radius-small);
+  background: var(--chanho-color-background-neutral);
+}
+
+.workflow-segments button {
+  min-height: 28px;
+  border: 0;
+  border-radius: var(--chanho-radius-small);
+  background: none;
+  color: var(--chanho-color-text-subtle);
+  font: inherit;
+  font-size: var(--chanho-font-size-90);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.workflow-segments button[aria-pressed="true"] {
+  background: var(--chanho-color-background-surface-raised);
+  color: var(--chanho-color-text-selected);
+  box-shadow: var(--chanho-shadow-100);
+}
+
+.workflow-panel-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--chanho-space-50);
+}
+
+.workflow-panel-group h5 {
+  margin: 0;
+  font-size: var(--chanho-font-size-90);
+  font-weight: var(--chanho-font-weight-semibold);
+  color: var(--chanho-color-text-subtle);
+}
+
+.workflow-panel-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.workflow-panel-group ul {
+  margin: 0 calc(-1 * var(--chanho-space-100));
+  padding: 0;
+  list-style: none;
+}
+
+.workflow-panel-link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--chanho-space-25);
+  width: 100%;
+  min-height: 32px;
+  padding: var(--chanho-space-75) var(--chanho-space-100);
+  border: 0;
+  border-radius: var(--chanho-radius-small);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.workflow-panel-link:hover {
+  background: var(--chanho-color-background-neutral-hovered);
+}
+
+.workflow-panel-link-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--chanho-space-100);
+}
+
+.workflow-panel-link-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--chanho-space-50);
+  min-width: 0;
+}
+
+.workflow-panel-link-sub {
+  font-size: var(--chanho-font-size-90);
+  color: var(--chanho-color-text-subtle);
+}
+
+.workflow-panel-rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--chanho-space-75);
+  margin: 0;
+}
+
+.workflow-panel-rules > div {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: var(--chanho-space-75);
+}
+
+.workflow-panel-rules dt {
+  font-size: var(--chanho-font-size-90);
+  line-height: 20px;
+  color: var(--chanho-color-text-subtle);
+}
+
+.workflow-panel-rules dd {
+  margin: 0;
+  line-height: 20px;
+  word-break: keep-all;
+}
+
+.workflow-panel-fields {
+  gap: var(--chanho-space-100);
+  padding-top: var(--chanho-space-150);
+  border-top: 1px solid var(--chanho-color-border-default);
+}
+
+.workflow-panel-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: var(--chanho-space-100);
+}
+
+.workflow-panel-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--chanho-space-100);
+}
+
+.workflow-panel-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--chanho-space-100);
+}
+
+.workflow-tag-input ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--chanho-space-50);
+  margin: var(--chanho-space-75) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workflow-stage :is(.workflow-legend-item, .workflow-check-item, .workflow-panel-close, .workflow-panel-status, .workflow-panel-link, .workflow-segments button):focus-visible,
+.workflow-transition-type:focus-visible {
+  outline: none;
+  box-shadow: var(--chanho-focus-ring);
+}
+
+/* ── 전체 화면 ── */
+
+.workflow-fullscreen.workflow-fullscreen {
+  display: flex;
+  flex-direction: column;
+  width: calc(100vw - 32px);
+  max-width: none;
+  height: calc(100vh - 32px);
+  max-height: none;
+}
+
+.workflow-stage.is-fullscreen {
+  flex: 1;
+  min-height: 0;
+}
+
+.is-fullscreen .workflow-body {
+  flex: 1;
+  min-height: 0;
+}
+
+.is-fullscreen .workflow-flow {
+  height: 100%;
+}
+
+/* 좁은 폭 — 패널이 캔버스를 덮지 않게 아래로 내린다 */
+@container workflow-stage (max-width: 720px) {
+  .workflow-flow {
+    height: 420px;
+  }
+
+  .workflow-panel-slot {
+    position: static;
+    width: auto;
+    border-top: 1px solid var(--chanho-color-border-default);
+  }
+
+  .workflow-panel {
+    max-height: none;
+    box-shadow: none;
+  }
+
+  .is-fullscreen .workflow-body {
+    overflow-y: auto;
+  }
+
+  .is-fullscreen .workflow-body.has-panel .workflow-flow {
+    height: 55%;
+  }
+}
+
+/* ── 전환 목록 ── */
+
+.workflow-transitions {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  container: workflow-list / inline-size;
+}
+
+.workflow-transition-row {
+  display: grid;
+  grid-template-columns: 104px minmax(120px, 1.1fr) minmax(0, 2fr) minmax(0, 1.6fr) auto;
+  align-items: center;
+  gap: var(--chanho-space-50) var(--chanho-space-150);
+  min-height: 40px;
+  padding: var(--chanho-space-50) var(--chanho-space-100);
+  border-bottom: 1px solid var(--chanho-color-border-default);
+}
+
+.workflow-transition-row.is-selected {
+  background: var(--chanho-color-background-selected);
+}
+
+.workflow-transition-type {
+  justify-self: start;
+  min-height: 28px;
+  padding: 0 var(--chanho-space-75);
+  border: 0;
+  border-radius: var(--chanho-radius-small);
+  background: none;
+  font: inherit;
+  font-size: var(--chanho-font-size-90);
+  cursor: pointer;
+}
+
+.workflow-transition-type:hover {
+  background: var(--chanho-color-background-neutral-hovered);
+}
+
+.workflow-transition-name,
+.workflow-transition-name button {
+  min-width: 0;
+  font-size: var(--chanho-font-size-100);
+}
+
+.workflow-transition-name {
+  overflow-wrap: anywhere;
+}
+
+.workflow-transition-unnamed {
+  color: var(--chanho-color-text-subtle);
+}
+
+.workflow-transition-route,
+.workflow-transition-from,
+.workflow-transition-extra,
+.workflow-transition-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--chanho-space-50) var(--chanho-space-75);
+}
+
+.workflow-transition-actions {
+  flex-wrap: nowrap;
+  justify-self: end;
+}
+
+@container workflow-list (max-width: 760px) {
+  .workflow-transition-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding: var(--chanho-space-100) var(--chanho-space-50);
+  }
+
+  .workflow-transition-actions {
+    grid-row: 1;
+    grid-column: 3;
+  }
+
+  .workflow-transition-route,
+  .workflow-transition-extra {
+    grid-column: 1 / -1;
+  }
+
+  .workflow-transition-extra:empty {
+    display: none;
+  }
+}
+
+.workflow-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--chanho-space-150);
+}
+
+@media (max-width: 640px) {
+  .workflow-add {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workflow-line-flow {
+    display: none;
+  }
+
+  .workflow-line.is-active :is(.is-dashed, .is-dotted) {
+    animation: none;
+  }
+
+  .workflow-flow .react-flow__node {
+    transition: none;
+  }
+}

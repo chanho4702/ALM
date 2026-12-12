@@ -1,5 +1,5 @@
 // localStorage 목업 스토어 — settings (jiraMock.ts에서 분할, 동작 불변)
-import { type JiraData, type SettingsBody, type StatusKind, type IssueFieldConfig, ISSUE_FIELD_IDS, ISSUE_FIELD_NAMES, type ProjectSettingsEntry, type SettingsScheme, type WorkflowTransition, TRANSITION_VALIDATOR_FIELDS, TRANSITION_SCREEN_FIELDS } from "../types";
+import { type JiraData, type SettingsBody, type StatusKind, type IssueFieldConfig, ISSUE_FIELD_IDS, ISSUE_FIELD_NAMES, type ProjectSettingsEntry, type SettingsScheme, type WorkflowTransition, type TransitionAppearance, TRANSITION_VALIDATOR_FIELDS, TRANSITION_SCREEN_FIELDS } from "../types";
 import { categoryById, STATUS_KIND_LIST, defaultSettingsBody, NEVER_REQUIRED_FIELDS, load, clone, enrichBody, enrichScheme, nextId, persist, applyBodyToRegistry, cloneBody } from "./db";
 import { typeDefOf, typeLevelOf, typeNameOf, priorityDefOf, resolvedStatuses, pruneTransitions, pruneLayout, logChange } from "./rules";
 import { workflowForBody } from "./workflow";
@@ -130,6 +130,30 @@ function validateTransitions(transitions: WorkflowTransition[], kindById: Map<st
     if (types.includes("assignToActor") && types.includes("clearAssignee")) {
       throw new Error("담당자를 나로 지정하면서 비울 수는 없습니다");
     }
+    validateAppearance(t.appearance);
+  }
+}
+
+const TRANSITION_TYPES = ["forward", "complete", "back", "reopen", "hold", "cancel"];
+const TRANSITION_LINES = ["solid", "dashed", "dotted"];
+const TRANSITION_COLORS = ["neutral", "info", "success", "warning", "danger"];
+
+/** 전환 선의 표시 — 서버 `SchemeService.validateAppearance`와 같은 규칙·같은 문구 */
+function validateAppearance(look: TransitionAppearance | null | undefined): void {
+  if (!look) return;
+  if (look.type && !TRANSITION_TYPES.includes(look.type)) throw new Error(`없는 전환 종류입니다: ${look.type}`);
+  if (look.color && !TRANSITION_COLORS.includes(look.color)) {
+    throw new Error("전환 색은 neutral/info/success/warning/danger 중 하나입니다");
+  }
+  if (look.line && !TRANSITION_LINES.includes(look.line)) throw new Error("전환 선 모양은 solid/dashed/dotted 중 하나입니다");
+  const tags = (look.tags ?? []).map((tag) => tag.trim());
+  if (tags.length > 3) throw new Error("전환 태그는 3개까지 붙일 수 있습니다");
+  const seen = new Set<string>();
+  for (const tag of tags) {
+    if (tag === "") throw new Error("빈 전환 태그는 붙일 수 없습니다");
+    if ([...tag].length > 20) throw new Error("전환 태그는 20자 이하여야 합니다");
+    if (seen.has(tag)) throw new Error(`같은 전환 태그를 두 번 붙일 수 없습니다: ${tag}`);
+    seen.add(tag);
   }
 }
 
