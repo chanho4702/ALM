@@ -58,7 +58,11 @@ function checkSource(source: JiraSource): void {
   if (!source.baseUrl.trim()) throw bad("원본 Jira 주소를 입력하세요");
   if (!source.token.trim()) throw bad("토큰을 입력하세요");
   if (!source.baseUrl.trim().startsWith("https://")) {
-    throw bad("원본 Jira 주소는 https여야 합니다 — 토큰이 평문으로 나갑니다");
+    throw bad(
+      source.kind === "CLOUD"
+        ? "Jira Cloud 주소는 https여야 합니다"
+        : "원본 Jira 주소는 https여야 합니다 — http면 토큰이 암호화되지 않고 나갑니다. http로만 여는 사내 Jira라면 운영자가 MIGRATION_JIRA_ALLOW_HTTP를 켜야 합니다",
+    );
   }
   // 시연용 — "wrong"은 거부된 토큰이다
   if (source.token.trim() === "wrong") {

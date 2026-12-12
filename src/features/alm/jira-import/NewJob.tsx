@@ -131,7 +131,11 @@ export function NewJob() {
             placeholder={kind === "CLOUD" ? "https://회사.atlassian.net" : "https://jira.회사.example"}
             value={baseUrl}
             onChange={(e) => edit(() => setBaseUrl(e.target.value))}
-            description="https 주소만 쓸 수 있습니다."
+            description={
+              kind === "CLOUD"
+                ? "https 주소만 쓸 수 있습니다."
+                : "https 주소를 권합니다. http로만 여는 사내 Jira는 운영자가 설치 옵션을 켜야 연결됩니다."
+            }
           />
           {kind === "CLOUD" ? (
             <TextField
