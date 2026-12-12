@@ -5,7 +5,7 @@ import type { JiraImportLogItem } from "../store/model/jiraImport";
 import type { StepProps } from "./JobDetail";
 import { formatBytes, formatCount, Section, SeverityValue, sourceKindLabel } from "./labels";
 import { OptionFields } from "./OptionFields";
-import { isActive } from "./steps";
+import { isActive, needsToken } from "./steps";
 import { TokenForm } from "./TokenForm";
 
 /** 1단계 원본(만든 뒤) — 접속 정보는 읽기만, 함께 가져올 것과 토큰은 바꿀 수 있다 */
@@ -33,7 +33,7 @@ export function SourceStep({ job, busy, act }: StepProps) {
         />
         {idle ? null : <p className="jira-import-help">진행 중에는 바꿀 수 없습니다. 끝나거나 멈춘 뒤에 바꾸세요.</p>}
       </Section>
-      {idle ? <TokenForm job={job} onSaved={(next) => void act("", async () => next)} /> : null}
+      {idle ? <TokenForm job={job} act={act} /> : null}
     </>
   );
 }
@@ -81,7 +81,7 @@ export function AnalyzeStep({ job, busy, act, go }: StepProps) {
     return (
       <>
         <Banner variant="danger">{job.errorMessage ?? "원본 점검을 끝내지 못했습니다."}</Banner>
-        <TokenForm job={job} onSaved={(next) => void act("", async () => next)} />
+        {needsToken(job) ? <TokenForm job={job} act={act} /> : null}
         <div className="jira-import-actions">
           <Button disabled={!job.hasToken} loading={busy} onClick={again}>
             다시 점검
@@ -133,7 +133,7 @@ export function AnalyzeStep({ job, busy, act, go }: StepProps) {
         ) : null}
       </div>
       {job.runNo === 0 && !job.hasToken ? (
-        <TokenForm job={job} onSaved={(next) => void act("", async () => next)} />
+        <TokenForm job={job} act={act} />
       ) : null}
     </>
   );

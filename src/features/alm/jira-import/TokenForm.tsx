@@ -2,11 +2,12 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Banner, Button, TextField } from "@chanho/react";
 import { jiraImport } from "../store/jiraImport";
-import type { JiraImportJob } from "../store/model/jiraImport";
+import { errorStatus } from "../store/mapping";
+import type { StepProps } from "./JobDetail";
 import { messageOf, Section } from "./labels";
 
 /** 원본 토큰 다시 넣기 — 작업이 끝나면 서버가 토큰을 지우고, 만료되면 작업이 멈춘다 */
-export function TokenForm({ job, onSaved }: { job: JiraImportJob; onSaved: (job: JiraImportJob) => void }) {
+export function TokenForm({ job, act }: Pick<StepProps, "job" | "act">) {
   const [email, setEmail] = useState("");
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
@@ -20,9 +21,11 @@ export function TokenForm({ job, onSaved }: { job: JiraImportJob; onSaved: (job:
     try {
       const next = await jiraImport.setCredentials(job.id, email.trim() || null, token.trim());
       setToken("");
-      onSaved(next);
+      await act("", async () => next);
     } catch (e) {
-      setError(messageOf(e));
+      // 작업 상태가 바뀌면 이 입력란이 사라질 수 있다 — 알림으로 알리고 작업을 다시 읽는다
+      if (errorStatus(e) === 409) await act("토큰을 저장하지 못했습니다", () => Promise.reject(e));
+      else setError(messageOf(e));
     } finally {
       setBusy(false);
     }

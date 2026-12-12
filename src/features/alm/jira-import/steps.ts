@@ -40,3 +40,8 @@ export function canOpen(job: JiraImportJob, step: StepId): boolean {
       return job.runNo > 0;
   }
 }
+
+/** 토큰을 다시 받을 때 — 없거나, 원본 쪽 오류로 멈췄을 때. WorkTrack·구성원 서비스의 거부는 원본 토큰으로 풀리지 않는다 */
+export function needsToken(job: JiraImportJob): boolean {
+  return !job.hasToken || job.errorCode === "SECRET_UNREADABLE" || (job.errorCode?.startsWith("JIRA_") ?? false);
+}

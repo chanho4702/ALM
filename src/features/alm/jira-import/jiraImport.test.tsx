@@ -192,6 +192,35 @@ describe("Jira에서 가져오기", () => {
     expect((await jiraImport.getJob(job.id)).hasToken).toBe(false);
   });
 
+  it("그 사이 상태가 바뀌었다는 409를 받으면 알리고 작업을 다시 읽는다", async () => {
+    const user = userEvent.setup();
+    const job = await jobWithTarget("DEMO");
+    await decideAll(job.id);
+    open(`${BASE}/${job.id}?step=source`);
+    await user.type(await screen.findByLabelText("API 토큰"), TOKEN);
+    // 다른 창에서 먼저 시작했다
+    __setJiraImportMockSpeed({ runMs: 600_000 });
+    await jiraImport.run(job.id, null, false);
+    vi.spyOn(jiraImport, "setCredentials").mockRejectedValue(
+      new ApiError(409, "그 사이 작업 상태가 바뀌었습니다 — 화면을 새로 고치세요"),
+    );
+    await user.click(screen.getByRole("button", { name: "확인하고 저장" }));
+    expect(await screen.findByText(/그 사이 작업 상태가 바뀌었습니다/)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "멈추기" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["ORG_REJECTED", "구성원 서비스가 이관 엔진의 요청을 거부했습니다", false],
+    ["JIRA_AUTH", "원본 Jira가 로그인 정보를 거부했습니다", true],
+  ])("%s로 멈추면 이유를 보이고, 원본 토큰은 원본 문제일 때만 다시 받는다", async (errorCode, errorMessage, asks) => {
+    const job = await jobWithTarget("DEMO");
+    vi.spyOn(jiraImport, "getJob").mockResolvedValue({ ...job, status: "PAUSED", runNo: 1, errorCode, errorMessage });
+    open(`${BASE}/${job.id}?step=run`);
+    expect(await screen.findByText(errorMessage)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "이어서 하기" })).toBeEnabled();
+    expect(screen.queryAllByLabelText("API 토큰")).toHaveLength(asks ? 1 : 0);
+  });
+
   it("진행 중에만 다시 묻고, 화면을 떠나면 멈춘다", async () => {
     const job = await jobWithTarget("DEMO");
     await decideAll(job.id);

@@ -8,6 +8,7 @@ import type { JiraImportJob, JiraImportPreflight, JiraRunMode } from "../store/m
 import { ImportProblem } from "./ImportProblem";
 import type { StepProps } from "./JobDetail";
 import { CheckLevelValue, formatCount, PHASE_LABELS, RUN_MODE_LABELS, Section } from "./labels";
+import { needsToken } from "./steps";
 import { TokenForm } from "./TokenForm";
 
 /** 5단계 실행 — 시작 전 점검표, 진행 중 화면, 멈춘 작업 이어하기 */
@@ -56,7 +57,7 @@ function RunStart({ job, busy, act, go, initialMode }: StepProps & { initialMode
 
   return (
     <>
-      {job.hasToken ? null : <TokenForm job={job} onSaved={(next) => void act("", async () => next)} />}
+      {job.hasToken ? null : <TokenForm job={job} act={act} />}
       <Section
         title="시작하기 전에"
         aside={
@@ -238,9 +239,14 @@ function RunProgress({ job, busy, act }: StepProps) {
           )}
           {paused ? null : <span className="jira-import-help">이 화면을 닫아도 계속 가져옵니다.</span>}
         </div>
+        {paused ? null : (
+          <p className="jira-import-help">
+            끝날 무렵 본문의 이슈 링크를 바꾸느라 처리한 수가 잠깐 줄었다가 다시 늘 수 있습니다. 정상입니다.
+          </p>
+        )}
       </Section>
-      {paused && (!job.hasToken || job.errorCode !== null) ? (
-        <TokenForm job={job} onSaved={(next) => void act("", async () => next)} />
+      {paused && needsToken(job) ? (
+        <TokenForm job={job} act={act} />
       ) : null}
     </>
   );

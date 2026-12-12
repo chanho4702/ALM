@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { FormSkeleton } from "../components/Skeletons";
 import { jiraImport } from "../store/jiraImport";
+import { errorStatus } from "../store/mapping";
 import type { JiraImportJob, JiraRunMode } from "../store/model/jiraImport";
 import type { Project } from "../store/types";
 import { AnalyzeStep, SourceStep } from "./SourceSteps";
@@ -75,6 +76,8 @@ export function JobDetail({
       return next;
     } catch (e) {
       toast({ title: failTitle, description: messageOf(e), appearance: "danger" });
+      // 그 사이 작업 상태가 바뀌었다 — 최신 상태로 다시 그린다
+      if (errorStatus(e) === 409) void reload();
       return null;
     } finally {
       setBusy(false);
