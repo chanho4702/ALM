@@ -62,13 +62,15 @@ import { StatusTransitionButton } from "./transitions/StatusTransitionButton";
 import { IssueFlagControl } from "./IssueFlagControl";
 import { IssueFlagMark } from "./IssueCard";
 import { useIssueTypes } from "./useIssueTypes";
-import { Archive, CalendarX2, ChevronRight, Copy, GitBranch, GitCommitHorizontal, Lock, Plus, Star, Trash2, UserRound } from "lucide-react";
+import { Archive, CalendarX2, ChevronRight, Copy, ExternalLink, GitBranch, GitCommitHorizontal, Lock, Plus, Star, Trash2, UserRound } from "lucide-react";
 import { useLinkTypes } from "./useLinkTypes";
 import { LINK_KIND_DEFAULT, linkKindOptions, parseLinkKind, type LinkKind } from "./linkKinds";
 import { IssueAttachments } from "./IssueAttachments";
 import { IssueWebLinks } from "./IssueWebLinks";
 import { WatchButton } from "./WatchButton";
 import { UserAvatar } from "./UserAvatar";
+import { ImportedMark } from "./ImportedMark";
+import { isImportedPerson, personName, safeSourceUrl } from "../store/importedPerson";
 import { RichTextEditor } from "./editor/RichTextEditor";
 import { RichTextView } from "./editor/RichTextView";
 import {
@@ -384,7 +386,7 @@ export function IssueDetailModal({ issueKey, onClose, onIssueChanged }: IssueDet
   }, [issueKey]);
 
   const userOf = (id: string) => users.find((u) => u.id === id);
-  const userName = (id: string) => userOf(id)?.name ?? "알 수 없음";
+  const userName = (id: string, importedName?: string | null) => personName(id, users, importedName);
 
   /** 입력 중인 초안의 최신 값 — 충돌 해소("다시 적용")는 누른 순간의 초안을 저장해야 한다(실패 당시 값이 아니라) */
   const draftsRef = useRef<EditDrafts>({ description: descriptionDraft, estimate: estimateDraft });
@@ -883,6 +885,7 @@ export function IssueDetailModal({ issueKey, onClose, onIssueChanged }: IssueDet
     else linkGroups.push({ title: l.link.type, items: [l] });
   }
 
+  const sourceUrl = safeSourceUrl(issue.importedSourceUrl);
   const doneChildren = children.filter((c) => statusKind(statuses, c.status) === "complete").length;
   /** 하위 이슈 진행 막대(Work 리디자인 §6.6) — 완료 수치의 시각화. 서버 집계가 있으면 그것으로 */
   const childDone = childSummary ? childSummary.done : doneChildren;
@@ -1274,18 +1277,20 @@ export function IssueDetailModal({ issueKey, onClose, onIssueChanged }: IssueDet
                     return (
                       <CommentBlock
                         key={comment.id}
-                        author={userName(comment.authorId)}
+                        author={userName(comment.authorId, comment.importedAuthorName)}
                         avatar={
                           <UserAvatar
                             user={userOf(comment.authorId)}
-                            name={userName(comment.authorId)}
+                            name={userName(comment.authorId, comment.importedAuthorName)}
                             size="small"
                           />
                         }
                         time={
-                          comment.updatedAt
-                            ? `${formatDateTime(comment.createdAt)} (수정됨)`
-                            : formatDateTime(comment.createdAt)
+                          [
+                            formatDateTime(comment.createdAt) + (comment.updatedAt ? " (수정됨)" : ""),
+                            // DS Comment의 작성자는 글자만 받는다 — 표시는 시각 옆에 글로 둔다
+                            ...(isImportedPerson(comment.authorId) ? ["가져옴"] : []),
+                          ].join(" · ")
                         }
                         // 수정은 본인만, 삭제는 본인 또는 프로젝트 관리자. 수정 중엔 편집 폼의 저장/취소가 대신한다
                         actions={
@@ -1387,10 +1392,11 @@ export function IssueDetailModal({ issueKey, onClose, onIssueChanged }: IssueDet
                         <li key={worklog.id} className="issue-worklog-row">
                           <UserAvatar
                             user={userOf(worklog.authorId)}
-                            name={userName(worklog.authorId)}
+                            name={userName(worklog.authorId, worklog.importedAuthorName)}
                             size="small"
                           />
-                          <span className="issue-worklog-author">{userName(worklog.authorId)}</span>
+                          <span className="issue-worklog-author">{userName(worklog.authorId, worklog.importedAuthorName)}</span>
+                          {isImportedPerson(worklog.authorId) ? <ImportedMark /> : null}
                           <span className="issue-worklog-date">{worklog.workedOn}</span>
                           <strong className="issue-worklog-hours">{worklog.hours}h</strong>
                           <span className="issue-worklog-comment">{worklog.comment}</span>
@@ -1559,6 +1565,21 @@ export function IssueDetailModal({ issueKey, onClose, onIssueChanged }: IssueDet
             </div>
           </div>
           ) : null}
+          {/* 보고자는 바꾸지 않는 값 — 가져온 이슈는 원본에 적힌 이름을 그대로 보인다 */}
+          <div className="alm-field">
+            <FieldLabel field="reporter" ariaHidden={false}>
+              보고자
+            </FieldLabel>
+            <span className="alm-field-readonly issue-reporter">
+              <UserAvatar
+                user={userOf(issue.reporterId)}
+                name={userName(issue.reporterId, issue.importedReporterName)}
+                size="small"
+              />
+              {userName(issue.reporterId, issue.importedReporterName)}
+              {isImportedPerson(issue.reporterId) ? <ImportedMark /> : null}
+            </span>
+          </div>
           {fields.priority.visible ? (
           <div className="alm-field">
             <FieldLabel field="priority">우선순위</FieldLabel>
@@ -1750,6 +1771,17 @@ export function IssueDetailModal({ issueKey, onClose, onIssueChanged }: IssueDet
             <dd>{formatDateTime(issue.createdAt)}</dd>
             <dt>수정일</dt>
             <dd>{formatDateTime(issue.updatedAt)}</dd>
+            {sourceUrl ? (
+              <>
+                <dt>원본</dt>
+                <dd>
+                  <a className="issue-source-link" href={sourceUrl} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink size={14} aria-hidden />
+                    {`${new URL(sourceUrl).hostname}에서 열기`}
+                  </a>
+                </dd>
+              </>
+            ) : null}
           </dl>
           <div className="issue-danger-actions">
             {canEdit ? (

@@ -30,6 +30,7 @@ import { buildViewAql, epicOf, groupCreatePatch, groupIssues } from "./viewGroup
 import { InlineIssueCreate } from "../InlineIssueCreate";
 import type { GroupingContext, IssueGroup } from "./viewGrouping";
 import type { ViewState } from "./useViewDisplay";
+import { isImportedPerson, personName } from "../../store/importedPerson";
 import "./views.css";
 
 /** 한 번에 읽는 상한 — 넘으면 처음 것만 그리고 그렇다고 말한다 */
@@ -474,7 +475,7 @@ function IssueRows({ issues, ctx, usersById, properties, selectedKey, onOpenIssu
         if (has("updated")) trailing.push(<span key="updated" className="issue-view-meta">{`수정 ${formatDate(issue.updatedAt)}`}</span>);
         if (has("reporter")) {
           trailing.push(
-            <span key="reporter" className="issue-view-meta">{`보고자 ${usersById.get(issue.reporterId)?.name ?? "—"}`}</span>,
+            <span key="reporter" className="issue-view-meta">{`보고자 ${personName(issue.reporterId, ctx.users, issue.importedReporterName, "—")}${isImportedPerson(issue.reporterId) ? " · 가져옴" : ""}`}</span>,
           );
         }
         if (has("assignee")) {

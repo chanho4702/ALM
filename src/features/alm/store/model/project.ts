@@ -101,6 +101,8 @@ export interface ProjectWorklogRow {
   hours: number;
   comment: string;
   workedOn: string;
+  /** 가져온 작업 기록의 원래 작성자 — 있으면 authorId는 "0" */
+  importedAuthorName?: string | null;
 }
 
 /** 프로젝트 바로 가기 — 사이드바/헤더의 외부 링크(위키·저장소·대시보드) */

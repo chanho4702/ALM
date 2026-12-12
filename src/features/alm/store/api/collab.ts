@@ -16,6 +16,7 @@ interface CommentDto {
   body: string;
   createdAt: string;
   updatedAt: string | null;
+  importedAuthorName?: string | null;
 }
 
 function mapComment(dto: CommentDto): Comment {
@@ -26,6 +27,7 @@ function mapComment(dto: CommentDto): Comment {
     body: dto.body,
     createdAt: dto.createdAt,
     ...(dto.updatedAt ? { updatedAt: dto.updatedAt } : {}),
+    ...(dto.importedAuthorName ? { importedAuthorName: dto.importedAuthorName } : {}),
   };
 }
 
@@ -74,6 +76,7 @@ interface WorklogDto {
   comment: string;
   workedOn: string;
   createdAt: string;
+  importedAuthorName?: string | null;
 }
 
 function mapWorklog(dto: WorklogDto): Worklog {
@@ -85,6 +88,7 @@ function mapWorklog(dto: WorklogDto): Worklog {
     comment: dto.comment ?? "",
     workedOn: dto.workedOn,
     at: dto.createdAt,
+    ...(dto.importedAuthorName ? { importedAuthorName: dto.importedAuthorName } : {}),
   };
 }
 

@@ -18,6 +18,7 @@ import {
   Tag,
   Timer,
   Type,
+  UserPen,
   UserRound,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -154,6 +155,8 @@ export type FieldIconId =
   | "status"
   | "project"
   | "summary"
+  /** 읽기 전용 보고자 — 구성 대상이 아니다 */
+  | "reporter"
   /** 읽기 전용 해결일 — 구성 대상은 아니지만 해결 바로 아래 같은 자리에 선다 */
   | "resolved";
 
@@ -182,4 +185,5 @@ export const FIELD_ICONS: Record<FieldIconId, LucideIcon> = {
   resolved: CalendarCheck,
   startDate: CalendarArrowUp,
   storyPoints: Gauge,
+  reporter: UserPen,
 };

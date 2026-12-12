@@ -195,4 +195,7 @@ DS `Select`/`TextField`의 `label`이 문자열이라 아이콘을 넣을 수 �
   (`__fixtures__/importHtmlCases.json`은 alm-backend `html-cases.json`과 같은 내용). 표는 `colgroup`·폭 style 없이 `table > tbody`만 저장한다.
 - **본문 그림 주소는 `/api/alm/attachments/{id}/inline`만** 노드가 된다. JWT가 필요해 노드 뷰(`editor/inlineImage.ts`)가 받아 blob 주소로 그리고,
   blob 주소는 노드 뷰 DOM에만 둔다(문서 모델·저장 HTML·복사에는 API 주소). 해제는 `editor/inlineImageUrls.ts`가 참조 수로 한다.
+- **가져온 글의 사람(2026-12-12)** — 구성원과 짝짓지 않은 보고자·작성자는 id `"0"` + `imported*Name`이다. 이름은 `store/importedPerson.ts`의
+  `personName`으로 풀고 `ImportedMark`("가져옴")를 붙인다. 사람을 그리는 새 자리도 이 둘을 쓴다 — id로만 찾으면 "알 수 없음"이 된다.
+  원본 링크는 `safeSourceUrl`(http/https만)을 거친다.
 - 인라인 코드는 다른 서식과 겹칠 수 있다(`excludes: ""`) — 기본값은 코드에 걸린 링크·굵게를 지운다.

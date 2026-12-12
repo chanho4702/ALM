@@ -1,0 +1,21 @@
+/* 가져온 이슈의 보고자·원본 링크 — 토큰만 */
+.imported-mark {
+  display: inline-flex;
+  flex: none;
+}
+
+.issue-reporter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--chanho-space-75);
+  min-width: 0;
+}
+
+.issue-source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--chanho-space-50);
+  color: var(--chanho-color-text-link);
+  overflow-wrap: anywhere;
+}

@@ -67,6 +67,9 @@ export interface IssueDto {
   flagged?: boolean | null;
   /** V35 — PENDING·SNOOZED, 대기열 밖이면 null */
   triageState?: string | null;
+  /** V48 — 가져온 이슈의 원래 보고자 이름(reporterId 0)·원본 주소 */
+  importedReporterName?: string | null;
+  importedSourceUrl?: string | null;
 }
 
 export function toBackendId(id: string): number {
@@ -202,6 +205,7 @@ export interface AttachmentDto {
   sizeBytes: number;
   uploadedBy: number;
   createdAt: string;
+  importedUploaderName?: string | null;
 }
 
 export function mapAttachment(dto: AttachmentDto): Attachment {
@@ -213,6 +217,7 @@ export function mapAttachment(dto: AttachmentDto): Attachment {
     sizeBytes: dto.sizeBytes,
     uploadedBy: String(dto.uploadedBy),
     createdAt: dto.createdAt,
+    ...(dto.importedUploaderName ? { importedUploaderName: dto.importedUploaderName } : {}),
   };
 }
 
@@ -294,6 +299,8 @@ export function mapIssue(dto: IssueDto, order = 1): Issue {
     storyPoints: dto.storyPoints === null || dto.storyPoints === undefined || dto.storyPoints === "" ? null : Number(dto.storyPoints),
     flagged: Boolean(dto.flagged),
     triageState: dto.triageState === "PENDING" ? "pending" : dto.triageState === "SNOOZED" ? "snoozed" : null,
+    ...(dto.importedReporterName ? { importedReporterName: dto.importedReporterName } : {}),
+    ...(dto.importedSourceUrl ? { importedSourceUrl: dto.importedSourceUrl } : {}),
   };
 }
 

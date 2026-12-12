@@ -1,5 +1,6 @@
 import type { Issue, IssuePriority, IssueTypeDef, User, WorkflowStatus } from "./types";
 import { htmlToText } from "./richText";
+import { personName } from "./importedPerson";
 
 /** CSV 변환에 필요한 이름표 — 화면이 이미 들고 있는 목록을 그대로 넘긴다 */
 export interface CsvContext {
@@ -85,7 +86,7 @@ export function issuesToCsv(issues: Issue[], ctx: CsvContext): string {
     statusName(issue.status),
     PRIORITY_KO[issue.priority] ?? issue.priority,
     userName(issue.assigneeId),
-    userName(issue.reporterId),
+    personName(issue.reporterId, ctx.users, issue.importedReporterName, issue.reporterId),
     issue.labels.join(";"),
     issue.dueDate ?? "",
     issue.estimateHours === null ? "" : String(issue.estimateHours),

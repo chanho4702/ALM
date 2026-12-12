@@ -12,6 +12,8 @@ import {
 import { ATTACHMENT_TOO_LARGE_MESSAGE, attachmentPreviewKind, isAttachmentTooLarge } from "../store/attachmentLimits";
 import { settleWithConcurrency } from "../store/concurrency";
 import { formatDate } from "./time";
+import { isImportedPerson } from "../store/importedPerson";
+import { ImportedMark } from "./ImportedMark";
 import { AttachmentPdfPreview } from "./AttachmentPdfPreview";
 
 const revokeUrl = (url: string) => {
@@ -190,8 +192,9 @@ export function IssueAttachments({
                 {attachment.filename}
               </span>
               <span className="issue-attachment-meta">
-                {`${formatBytes(attachment.sizeBytes)} · ${userNames[attachment.uploadedBy] ?? "사용자"} · ${formatDate(attachment.createdAt)}`}
+                {`${formatBytes(attachment.sizeBytes)} · ${isImportedPerson(attachment.uploadedBy) ? (attachment.importedUploaderName ?? "알 수 없음") : (userNames[attachment.uploadedBy] ?? "사용자")} · ${formatDate(attachment.createdAt)}`}
               </span>
+              {isImportedPerson(attachment.uploadedBy) ? <ImportedMark /> : null}
               {attachmentPreviewKind(attachment.contentType) === "pdf" ? (
                 <Button
                   variant="subtle"

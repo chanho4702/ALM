@@ -64,6 +64,7 @@ interface ProjectWorklogDto {
   hours: number;
   comment: string | null;
   workedOn: string;
+  importedAuthorName?: string | null;
 }
 
 export async function listProjectWorklogs(
@@ -82,5 +83,6 @@ export async function listProjectWorklogs(
     hours: Number(r.hours),
     comment: r.comment ?? "",
     workedOn: r.workedOn,
+    ...(r.importedAuthorName ? { importedAuthorName: r.importedAuthorName } : {}),
   }));
 }

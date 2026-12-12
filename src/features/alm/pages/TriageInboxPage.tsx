@@ -45,6 +45,8 @@ import { usePriorities } from "../components/usePriorities";
 import { useIssueModal } from "../components/useIssueModal";
 import { useKeyboardShortcuts } from "../components/useKeyboardShortcuts";
 import { notifyTriageChanged } from "../components/useTriageEnabled";
+import { ImportedMark } from "../components/ImportedMark";
+import { isImportedPerson, personName } from "../store/importedPerson";
 import "./triage.css";
 
 /** Select 센티널 — 담당자를 바꾸지 않는다(Radix Select는 빈 문자열 value 금지) */
@@ -252,6 +254,7 @@ export function TriageInboxPage() {
         <ul className="triage-list" aria-label="트리아지 대기열">
           {issues.map((issue) => {
             const reporter = userById.get(issue.reporterId);
+            const reporterName = personName(issue.reporterId, users, issue.importedReporterName, "알 수 없는 사용자");
             const isSelected = issue.id === selectedId;
             return (
               <li key={issue.id}>
@@ -272,8 +275,9 @@ export function TriageInboxPage() {
                   </span>
                   <span className="triage-item-title">{issue.title}</span>
                   <span className="triage-item-reporter">
-                    <UserAvatar user={reporter} name={reporter ? undefined : "알 수 없음"} size="small" />
-                    {reporter?.name ?? "알 수 없는 사용자"}
+                    <UserAvatar user={reporter} name={reporterName} size="small" />
+                    {reporterName}
+                    {isImportedPerson(issue.reporterId) ? <ImportedMark /> : null}
                   </span>
                 </button>
               </li>
@@ -284,6 +288,7 @@ export function TriageInboxPage() {
           <TriageDetail
             issue={selected}
             reporter={userById.get(selected.reporterId)}
+            reporterName={personName(selected.reporterId, users, selected.importedReporterName, "알 수 없는 사용자")}
             priorities={priorities}
             canEdit={canEdit}
             busy={busy}
@@ -400,6 +405,7 @@ export function TriageInboxPage() {
 function TriageDetail({
   issue,
   reporter,
+  reporterName,
   priorities,
   canEdit,
   busy,
@@ -408,6 +414,7 @@ function TriageDetail({
 }: {
   issue: Issue;
   reporter: User | undefined;
+  reporterName: string;
   priorities: ReturnType<typeof usePriorities>;
   canEdit: boolean;
   busy: boolean;
@@ -473,8 +480,9 @@ function TriageDetail({
           <dt>보고자</dt>
           <dd>
             <span className="triage-item-reporter">
-              <UserAvatar user={reporter} name={reporter ? undefined : "알 수 없음"} size="small" />
-              {reporter?.name ?? "알 수 없는 사용자"}
+              <UserAvatar user={reporter} name={reporterName} size="small" />
+              {reporterName}
+              {isImportedPerson(issue.reporterId) ? <ImportedMark /> : null}
             </span>
           </dd>
         </div>

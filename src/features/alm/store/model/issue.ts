@@ -151,6 +151,10 @@ export interface Issue {
   version: number;
   createdAt: string;
   updatedAt: string;
+  /** 가져온 이슈의 원래 보고자 이름 — 있으면 reporterId는 "0"이다(importedPerson.ts) */
+  importedReporterName?: string | null;
+  /** 가져온 이슈의 원본 주소 — 우리가 만든 이슈면 없다 */
+  importedSourceUrl?: string | null;
 }
 
 export interface Comment {
@@ -160,6 +164,8 @@ export interface Comment {
   body: string;
   createdAt: string;
   updatedAt?: string; // 수정된 댓글만 값 존재 ("수정됨" 표시 근거)
+  /** 가져온 댓글의 원래 작성자 — 있으면 authorId는 "0" */
+  importedAuthorName?: string | null;
 }
 
 export interface Activity {
@@ -183,6 +189,8 @@ export interface Activity {
     | "attachment"
     | "flag"
     | "triage"
+    /** 다른 도구에서 가져옴(V48) — "외부에서 가져옴: DEMO-12" */
+    | "imported"
     /** 커밋 연결(V41) — "커밋 N건 연결: abc1234, …" */
     | "commit_linked";
   detail: string; // 예: "할 일 → 진행 중"
@@ -198,6 +206,8 @@ export interface Worklog {
   comment: string;
   workedOn: string; // "YYYY-MM-DD" 작업일
   at: string; // 기록 시각(ISO)
+  /** 가져온 작업 기록의 원래 작성자 — 있으면 authorId는 "0" */
+  importedAuthorName?: string | null;
 }
 
 /**
@@ -242,6 +252,8 @@ export interface Attachment {
   sizeBytes: number;
   uploadedBy: string;
   createdAt: string;
+  /** 가져온 첨부를 원래 올린 사람 — 있으면 uploadedBy는 "0" */
+  importedUploaderName?: string | null;
 }
 
 /** 이력으로 남기는 필드 — 서버 V5 issue_change_log와 같은 범위(상태·스프린트 소속) */

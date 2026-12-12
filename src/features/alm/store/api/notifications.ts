@@ -59,7 +59,7 @@ interface NotificationDto {
  * 쓰고, 상태 이름은 id 그대로 둔다(화면이 statusName으로 바꿔 보여줄 수 있게 detail도 남긴다).
  */
 function notificationMessage(dto: NotificationDto): string {
-  const actor = `사용자 ${dto.actorId}`;
+  const actor = dto.actorId > 0 ? `사용자 ${dto.actorId}` : "알 수 없는 사용자";
   switch (dto.type) {
     case "ASSIGNED":
       return `${actor} 님이 ${dto.issueKey}를 나에게 할당했습니다`;
