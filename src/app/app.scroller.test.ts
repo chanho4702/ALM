@@ -10,4 +10,12 @@ describe("본문 스크롤 컨테이너", () => {
     expect(body).toMatch(/overflow-y:\s*auto/);
     expect(body).toMatch(/position:\s*relative/);
   });
+
+  // 셸은 100dvh에 묶이고 넘침을 숨긴다 — 이 상자가 스크롤하지 않으면 검색·설정 화면의 아래쪽에 닿을 수 없다.
+  it("프로젝트 뷰 밖 화면도 셸 안에서 스크롤된다", () => {
+    const plain = appCss.replace(/\/\*[\s\S]*?\*\//g, "");
+    const body = /(?:^|\})\s*\.app-shell-content\s*\{([^}]*)\}/.exec(plain)?.[1] ?? "";
+    expect(body).toMatch(/overflow-y:\s*auto/);
+    expect(body).toMatch(/position:\s*relative/);
+  });
 });

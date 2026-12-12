@@ -34,7 +34,12 @@ body {
   background: var(--chanho-color-background-default);
 }
 
+/* 프로젝트 뷰 밖 화면(홈·검색·프로젝트 목록·설정)의 스크롤 상자 — 셸이 화면 높이에 묶여 있어 여기가
+   움직이지 않으면 창보다 긴 아래쪽에 닿을 수 없다. 프로젝트 뷰는 안쪽 .jira-main이 스스로 움직인다 */
 .app-shell-content {
+  position: relative;
+  overflow-x: hidden;
+  overflow-y: auto;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -4444,9 +4449,10 @@ th:last-child > [role="separator"] {
   list-style: none;
 }
 
+/* 미리보기·"가져옴" 표시가 있고 없고에 따라 칸 수가 달라 격자 대신 한 줄 상자로 둔다 */
 .issue-attachment-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--chanho-space-100);
   padding: var(--chanho-space-50) var(--chanho-space-100);
@@ -4458,6 +4464,8 @@ th:last-child > [role="separator"] {
 }
 
 .issue-attachment-name {
+  flex: 1 1 8rem;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

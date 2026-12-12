@@ -1,3 +1,4 @@
+import { serializeEditor } from "./serializeEditor";
 import { act } from "@testing-library/react";
 import { editorRegistry } from "./editorTestRegistry";
 
@@ -59,5 +60,5 @@ export function pressEnter(label: string): void {
 }
 
 export function editorHtml(label: string): string {
-  return editorOf(label).getHTML();
+  return serializeEditor(editorOf(label));
 }

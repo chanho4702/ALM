@@ -193,6 +193,7 @@ DS `Select`/`TextField`의 `label`이 문자열이라 아이콘을 넣을 수 �
 - **본문 표·그림(2026-12-12)** — 저장 HTML에 허용하는 태그·속성은 alm-backend 이관 정화기(`ImportedHtml`)와 같다. 스키마가 모르는 태그는
   열어 저장하는 순간 사라지므로, 서버 허용 목록을 넓히면 `editor/extensions.ts`도 함께 넓히고 `importedHtml.roundtrip.test.tsx`에 더한다
   (`__fixtures__/importHtmlCases.json`은 alm-backend `html-cases.json`과 같은 내용). 표는 `colgroup`·폭 style 없이 `table > tbody`만 저장한다.
+  저장 HTML은 `editor.getHTML()`이 아니라 `serializeEditor()`로 뽑는다 — 화면 쪽 `<img>`는 인증 없는 요청을 막으려고 주소를 `data-inline-src`에 두고, 저장할 때만 `src`로 되돌린다.
 - **본문 그림 주소는 `/api/alm/attachments/{id}/inline`만** 노드가 된다. JWT가 필요해 노드 뷰(`editor/inlineImage.ts`)가 받아 blob 주소로 그리고,
   blob 주소는 노드 뷰 DOM에만 둔다(문서 모델·저장 HTML·복사에는 API 주소). 해제는 `editor/inlineImageUrls.ts`가 참조 수로 한다.
 - **가져온 글의 사람(2026-12-12)** — 구성원과 짝짓지 않은 보고자·작성자는 id `"0"` + `imported*Name`이다. 이름은 `store/importedPerson.ts`의

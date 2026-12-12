@@ -4,7 +4,7 @@ import * as store from "../../store/jiraStore";
 import { htmlToText, isEmptyHtml } from "../../store/richText";
 import { RichTextEditor } from "./RichTextEditor";
 import { RichTextView } from "./RichTextView";
-import { editorHtml } from "./editorTestUtils";
+import { editorHtml, typeMarkdown } from "./editorTestUtils";
 import { editorRegistry } from "./editorTestRegistry";
 import { inlineAttachmentId } from "./inlineImage";
 // alm-backend·migration-service의 src/test/resources/fixtures/alm-import-api/html-cases.json과 같은 내용이어야 한다
@@ -167,6 +167,27 @@ describe("본문 그림 보이기", () => {
     vi.runAllTimers();
     vi.useRealTimers();
     await waitFor(() => expect(revoke).toHaveBeenCalledTimes(1));
+  });
+
+  it("열 때도 칠 때도 닫을 때도 브라우저가 API 주소를 직접 부르지 않는다 — 화면 문서의 img에 src를 두지 않는다", async () => {
+    vi.spyOn(store, "inlineAttachment").mockReturnValue(new Promise(() => {}));
+    const onChange = vi.fn();
+    const body = '<p>가<img src="/api/alm/attachments/503/inline" alt="화면.png"></p>';
+    const setAttribute = vi.spyOn(Element.prototype, "setAttribute");
+    const { unmount } = render(
+      <>
+        <RichTextEditor label="설명" value={body} onChange={onChange} />
+        <RichTextView html={body} />
+      </>,
+    );
+    expect(await screen.findAllByText("이미지 불러오는 중: 화면.png")).toHaveLength(2);
+    typeMarkdown("설명", "나");
+    expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('src="/api/alm/attachments/503/inline"'));
+    unmount(); // 닫을 때도 EditorContent가 노드 뷰를 비우며 다시 그린다
+    const live = setAttribute.mock.calls.filter(
+      ([name], i) => name === "src" && (setAttribute.mock.contexts[i] as Element).ownerDocument === document,
+    );
+    expect(live).toEqual([]);
   });
 
   it("못 받으면 빈칸이 아니라 파일 이름과 함께 알린다", async () => {

@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import type { User } from "../../store/types";
 import { isEmptyHtml, toEditorHtml } from "../../store/richText";
+import { serializeEditor } from "./serializeEditor";
 import { editorRegistry } from "./editorTestRegistry";
 
 const MAX_SUGGESTIONS = 8;
@@ -169,7 +170,7 @@ export function RichTextEditor({
       },
     },
     onUpdate: ({ editor: ed }) => {
-      const html = ed.getHTML();
+      const html = serializeEditor(ed);
       onChangeRef.current(isEmptyHtml(html) ? "" : html);
     },
   });
@@ -177,7 +178,7 @@ export function RichTextEditor({
   // 제어형 동기화 — 바깥 value가 바뀌었는데(저장 후 리셋 등) 에디터 내용과 다르면 맞춘다
   useEffect(() => {
     if (!editor) return;
-    const current = editor.getHTML();
+    const current = serializeEditor(editor);
     const normalizedCurrent = isEmptyHtml(current) ? "" : current;
     if (normalizedCurrent !== (value ?? "")) {
       editor.commands.setContent(toEditorHtml(value), false);
