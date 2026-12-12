@@ -473,6 +473,9 @@ body {
 }
 
 .jira-main {
+  /* 안쪽 시각적 숨김 요소(position:absolute)의 기준 — 없으면 body가 기준이 돼 문서가 늘어나고
+     포커스·앵커 이동 때 상단바까지 밀려 올라간다(워크플로·AI 팀 설정) */
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
