@@ -6,7 +6,24 @@ import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
 import Mention from "@tiptap/extension-mention";
 import type { SuggestionProps } from "@tiptap/suggestion";
-import { Bold, Code, Heading2, Italic, List, ListOrdered, Quote, Strikethrough } from "lucide-react";
+import {
+  BetweenHorizontalEnd,
+  BetweenVerticalEnd,
+  Bold,
+  Code,
+  Columns3,
+  Heading2,
+  Italic,
+  List,
+  ListOrdered,
+  Quote,
+  Rows3,
+  Strikethrough,
+  Table as TableIcon,
+  TableCellsMerge,
+  TableCellsSplit,
+  Trash2,
+} from "lucide-react";
 import type { User } from "../../store/types";
 import { isEmptyHtml, toEditorHtml } from "../../store/richText";
 import { editorRegistry } from "./editorTestRegistry";
@@ -208,7 +225,17 @@ export function RichTextEditor({
   );
 }
 
-const TOOLS: { label: string; icon: typeof Bold; isActive: (e: Editor) => boolean; run: (e: Editor) => void }[] = [
+interface Tool {
+  label: string;
+  /** 있으면 아이콘 옆에 보인다 — 그림만으로 뜻이 안 통하는 표 도구용 */
+  text?: string;
+  icon: typeof Bold;
+  isActive?: (e: Editor) => boolean;
+  canRun?: (e: Editor) => boolean;
+  run: (e: Editor) => void;
+}
+
+const TOOLS: Tool[] = [
   { label: "굵게", icon: Bold, isActive: (e) => e.isActive("bold"), run: (e) => e.chain().focus().toggleBold().run() },
   { label: "기울임", icon: Italic, isActive: (e) => e.isActive("italic"), run: (e) => e.chain().focus().toggleItalic().run() },
   { label: "취소선", icon: Strikethrough, isActive: (e) => e.isActive("strike"), run: (e) => e.chain().focus().toggleStrike().run() },
@@ -217,6 +244,19 @@ const TOOLS: { label: string; icon: typeof Bold; isActive: (e: Editor) => boolea
   { label: "번호 목록", icon: ListOrdered, isActive: (e) => e.isActive("orderedList"), run: (e) => e.chain().focus().toggleOrderedList().run() },
   { label: "인용", icon: Quote, isActive: (e) => e.isActive("blockquote"), run: (e) => e.chain().focus().toggleBlockquote().run() },
   { label: "코드 블록", icon: Code, isActive: (e) => e.isActive("codeBlock"), run: (e) => e.chain().focus().toggleCodeBlock().run() },
+  // 표 안에 표는 넣지 않는다 — 안에서는 아래 표 도구가 대신한다
+  { label: "표 넣기", icon: TableIcon, canRun: (e) => !e.isActive("table"), run: (e) => e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+];
+
+/** 커서가 표 안에 있을 때만 나온다 */
+const TABLE_TOOLS: Tool[] = [
+  { label: "아래에 행 추가", text: "행 추가", icon: BetweenHorizontalEnd, run: (e) => e.chain().focus().addRowAfter().run() },
+  { label: "오른쪽에 열 추가", text: "열 추가", icon: BetweenVerticalEnd, run: (e) => e.chain().focus().addColumnAfter().run() },
+  { label: "행 삭제", text: "행 삭제", icon: Rows3, run: (e) => e.chain().focus().deleteRow().run() },
+  { label: "열 삭제", text: "열 삭제", icon: Columns3, run: (e) => e.chain().focus().deleteColumn().run() },
+  { label: "칸 합치기", text: "칸 합치기", icon: TableCellsMerge, canRun: (e) => e.can().mergeCells(), run: (e) => e.chain().focus().mergeCells().run() },
+  { label: "칸 나누기", text: "칸 나누기", icon: TableCellsSplit, canRun: (e) => e.can().splitCell(), run: (e) => e.chain().focus().splitCell().run() },
+  { label: "표 삭제", text: "표 삭제", icon: Trash2, run: (e) => e.chain().focus().deleteTable().run() },
 ];
 
 function Toolbar({ editor }: { editor: Editor }) {
@@ -231,26 +271,42 @@ function Toolbar({ editor }: { editor: Editor }) {
   }, [editor]);
   return (
     <div className="rich-text-toolbar" role="toolbar" aria-label="서식">
-      {TOOLS.map((tool) => {
-        const Icon = tool.icon;
-        const active = tool.isActive(editor);
-        return (
-          <button
-            key={tool.label}
-            type="button"
-            className={active ? "rich-text-tool is-active" : "rich-text-tool"}
-            aria-label={tool.label}
-            aria-pressed={active}
-            title={tool.label}
-            onMouseDown={(event) => {
-              event.preventDefault();
-              tool.run(editor);
-            }}
-          >
-            <Icon size={16} aria-hidden="true" />
-          </button>
-        );
-      })}
+      {TOOLS.map((tool) => (
+        <ToolButton key={tool.label} tool={tool} editor={editor} />
+      ))}
+      {editor.isActive("table") ? (
+        <span className="rich-text-table-tools" role="group" aria-label="표">
+          {TABLE_TOOLS.map((tool) => (
+            <ToolButton key={tool.label} tool={tool} editor={editor} />
+          ))}
+        </span>
+      ) : null}
     </div>
+  );
+}
+
+function ToolButton({ tool, editor }: { tool: Tool; editor: Editor }) {
+  const Icon = tool.icon;
+  const active = tool.isActive?.(editor) ?? false;
+  return (
+    <button
+      type="button"
+      className={["rich-text-tool", active ? "is-active" : "", tool.text ? "has-text" : ""].filter(Boolean).join(" ")}
+      aria-label={tool.label}
+      aria-pressed={tool.isActive ? active : undefined}
+      title={tool.label}
+      disabled={tool.canRun ? !tool.canRun(editor) : false}
+      onMouseDown={(event) => {
+        event.preventDefault();
+        tool.run(editor);
+      }}
+      // 키보드(Enter·Space)는 mousedown 없이 click만 온다 — detail 0이 그 표시다
+      onClick={(event) => {
+        if (event.detail === 0) tool.run(editor);
+      }}
+    >
+      <Icon size={16} aria-hidden="true" />
+      {tool.text}
+    </button>
   );
 }

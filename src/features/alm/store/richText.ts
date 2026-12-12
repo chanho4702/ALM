@@ -32,9 +32,12 @@ export function toEditorHtml(value: string): string {
   return looksLikeHtml(value) ? value : textToHtml(value);
 }
 
+/** 글자가 없어도 내용인 태그 — 이것만 있는 본문을 "비었다"고 보면 저장하면서 통째로 지운다 */
+const CONTENT_TAG_RE = /<(img|table|hr)\b/i;
+
 /** 내용이 없는 HTML(`<p></p>` 같은 껍데기)인가 */
 export function isEmptyHtml(html: string): boolean {
-  return htmlToText(html).trim() === "";
+  return !CONTENT_TAG_RE.test(html) && htmlToText(html).trim() === "";
 }
 
 /** 태그를 벗긴 평문 — 검색·CSV·미리보기용. 블록 경계는 줄바꿈으로 */
@@ -42,6 +45,7 @@ export function htmlToText(value: string): string {
   if (!value) return "";
   if (!looksLikeHtml(value)) return value;
   return value
+    .replace(/<img\b(?:"[^"]*"|[^">])*>/gi, (tag) => `[이미지: ${/\balt="([^"]+)"/i.exec(tag)?.[1] ?? "이름 없음"}]`)
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(p|div|li|h[1-6]|blockquote|pre|tr)>/gi, "\n")
     .replace(/<[^>]+>/g, "")

@@ -1,0 +1,79 @@
+/* 본문 표·그림 — 토큰만. 넓은 표는 글 폭을 밀지 않고 표 안에서 가로로 넘긴다 */
+.rich-text-content table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 0 0 var(--chanho-space-100);
+  border-collapse: collapse;
+}
+
+.rich-text-content th,
+.rich-text-content td {
+  position: relative;
+  min-width: var(--chanho-space-800);
+  padding: var(--chanho-space-75) var(--chanho-space-100);
+  border: 1px solid var(--chanho-color-border-default);
+  text-align: left;
+  vertical-align: top;
+}
+
+.rich-text-content th {
+  background: var(--chanho-color-background-subtle);
+  font-weight: var(--chanho-font-weight-medium);
+}
+
+.rich-text-content .selectedCell {
+  background: var(--chanho-color-background-selected);
+}
+
+.rich-text-table-tools {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: var(--chanho-space-25);
+}
+
+.rich-text-tool.has-text {
+  width: auto;
+  gap: var(--chanho-space-50);
+  padding: 0 var(--chanho-space-75);
+  font-family: inherit;
+  font-size: var(--chanho-font-size-75);
+}
+
+.rich-text-tool:disabled {
+  color: var(--chanho-color-text-disabled);
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.rich-image {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.rich-image img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--chanho-color-border-default);
+  border-radius: var(--chanho-radius-small);
+}
+
+.rich-image.ProseMirror-selectednode img {
+  border-color: var(--chanho-color-border-brand);
+  box-shadow: var(--chanho-focus-ring);
+}
+
+.rich-image-note {
+  display: inline-block;
+  padding: var(--chanho-space-50) var(--chanho-space-100);
+  border: 1px dashed var(--chanho-color-border-default);
+  border-radius: var(--chanho-radius-small);
+  color: var(--chanho-color-text-subtle);
+  font-size: var(--chanho-font-size-75);
+}
+
+.rich-image-note.is-failed {
+  color: var(--chanho-color-text-default);
+}

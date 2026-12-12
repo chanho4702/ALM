@@ -190,3 +190,9 @@ DS `Select`/`TextField`의 `label`이 문자열이라 아이콘을 넣을 수 �
 - **남의 변경 하이라이트는 `data-remote-flash` 속성**(React가 관리하지 않아 다시 그려도 지워지지 않는다) + `@keyframes`에 모션 토큰. 표 행은 `tr`을 칠한다.
 - 인박스 행 체크 상자는 날 `<input type="checkbox">`(이슈 목록 행과 같은 이유 — DS Checkbox는 라벨 글자를 DOM에 남겨 행 질의가 두 개를 문다).
 - 체크 목록(`[] `) 렌더 스타일은 `editor/taskList.css`, 스키마 확장은 편집기·렌더 공용 `editor/extensions.ts` 하나.
+- **본문 표·그림(2026-12-12)** — 저장 HTML에 허용하는 태그·속성은 alm-backend 이관 정화기(`ImportedHtml`)와 같다. 스키마가 모르는 태그는
+  열어 저장하는 순간 사라지므로, 서버 허용 목록을 넓히면 `editor/extensions.ts`도 함께 넓히고 `importedHtml.roundtrip.test.tsx`에 더한다
+  (`__fixtures__/importHtmlCases.json`은 alm-backend `html-cases.json`과 같은 내용). 표는 `colgroup`·폭 style 없이 `table > tbody`만 저장한다.
+- **본문 그림 주소는 `/api/alm/attachments/{id}/inline`만** 노드가 된다. JWT가 필요해 노드 뷰(`editor/inlineImage.ts`)가 받아 blob 주소로 그리고,
+  blob 주소는 노드 뷰 DOM에만 둔다(문서 모델·저장 HTML·복사에는 API 주소). 해제는 `editor/inlineImageUrls.ts`가 참조 수로 한다.
+- 인라인 코드는 다른 서식과 겹칠 수 있다(`excludes: ""`) — 기본값은 코드에 걸린 링크·굵게를 지운다.
