@@ -11,6 +11,8 @@ import { ProjectAvatar } from "./ProjectAvatar";
  * 첫 번들에 딸려 들어온다(App은 이 화면을 지연 로드한다).
  */
 export const ORG_ADMIN_BASE = "/settings/org";
+/** Jira 이관(이슈·댓글·첨부까지) — 전역 관리자 전용, 하위 경로(new·작업 id)가 있는 구획 */
+export const JIRA_IMPORT_BASE = "/settings/jira-import";
 
 /** 프로젝트 설정 구획 — URL 세그먼트(`/projects/:id/settings/:section`)와 메뉴 라벨 */
 export const PROJECT_SETTINGS_SECTIONS = [
@@ -51,6 +53,7 @@ export const GLOBAL_SETTINGS_SECTIONS = [
   { id: "audit", label: "감사 로그", group: "시스템" },
   { id: "system", label: "시스템 현황", group: "시스템" },
   { id: "banner", label: "공지 배너", group: "시스템" },
+  { id: "jira-import", label: "Jira에서 가져오기", group: "시스템" },
   // 조직 관리는 구획 하나가 아니라 공용 패키지(@chanho/org-admin)가 통째로 마운트되는
   // 하위 트리(`/settings/org/*`)다 — 메뉴에서는 한 항목으로 보인다.
   { id: "org", label: "사용자·팀", group: "시스템" },

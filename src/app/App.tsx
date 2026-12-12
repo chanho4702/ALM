@@ -11,7 +11,7 @@ import { ProjectListPage } from "../features/alm/pages/ProjectListPage";
 import { HomePage } from "../features/alm/pages/HomePage";
 import { OrgAccountGate } from "../features/alm/components/OrgAccountGate";
 import { LazyPage } from "../features/alm/components/LazyContent";
-import { ORG_ADMIN_BASE } from "../features/alm/components/SettingsSideNav";
+import { JIRA_IMPORT_BASE, ORG_ADMIN_BASE } from "../features/alm/components/SettingsSideNav";
 import {
   BacklogSkeleton,
   BlockSkeleton,
@@ -98,6 +98,11 @@ const OrgAdminPage = lazy(() =>
   import("../features/alm/pages/OrgAdminPage").then((module) => ({ default: module.OrgAdminPage })),
 );
 
+/** Jira 이관은 전역 관리자가 가끔 여는 화면이다 — 여는 사람만 내려받는다 */
+const JiraImportPage = lazy(() =>
+  import("../features/alm/jira-import/JiraImportPage").then((module) => ({ default: module.JiraImportPage })),
+);
+
 /**
  * 로그인(AuthGate) 뒤 계정 상태 게이트 — 승인 대기·정지 계정은 셸 대신 안내를 본다.
  * 프로젝트 조회보다 **먼저** 놓는다: 그 계정은 org-service가 ALM 호출까지 403으로 막으므로
@@ -180,6 +185,14 @@ function AppRoutes() {
           element={
             <LazyPage label="조직 관리">
               <OrgAdminPage projects={projects} />
+            </LazyPage>
+          }
+        />
+        <Route
+          path={`${JIRA_IMPORT_BASE}/*`}
+          element={
+            <LazyPage label="Jira에서 가져오기">
+              <JiraImportPage projects={projects} onProjectsChanged={reload} />
             </LazyPage>
           }
         />

@@ -1,6 +1,7 @@
 // localStorage 목업 스토어 — 테스트·목업 개발의 데이터 계층이자 파사드 계약(시그니처)의 정본. 프로덕션 번들에는 들어가지 않는다.
 //
 // 도메인별 구현은 ./mock/*.ts — 이 파일은 공개 표면(배럴)만 유지한다. 상태(캐시·시드)는 ./mock/db.ts 한 곳에 있다.
+import type { JiraImportApi } from "./model/jiraImport";
 export {
   __resetForTest,
   STORE_MODE,
@@ -387,3 +388,6 @@ export {
 export { __ingestMockCommits } from "./mock/development";
 export type { MockCommitIngest } from "./mock/development";
 export { getInstalledProducts } from "./mock/platform";
+
+/** Jira 이관 — 관리자가 이관 화면을 열 때만 내려받는다(store/jiraImport.ts) */
+export const loadJiraImportApi = (): Promise<JiraImportApi> => import("./mock/jiraImport").then((module) => module.default);

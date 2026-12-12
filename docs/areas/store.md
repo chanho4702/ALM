@@ -155,6 +155,14 @@ reset 함수로 `__resetForTest`가 초기화한다. 새 함수는 해당 도메
 행마다 `createIssue` — `key`가 있으면 보존하고 카운터를 그 번호 이상으로 앞당긴다(`{프로젝트키}-N` 형식·유일
 검증). REST 어댑터는 서버 일괄 API(`POST /api/alm/projects/{id}/issues/import`)로 한 번에 보내고 서버가 키를 보존한다.
 
+## Jira 이관 (2026-12-12)
+
+`store/jiraImport.ts`의 `jiraImport` 객체가 화면용 표면이다. 파사드의 `loadJiraImportApi()`가 구현(`api/jiraImport.ts` 또는
+`mock/jiraImport.ts`)을 **동적 import**해 첫 화면 청크에 이관 코드가 들어가지 않는다. 타입·계약은 `model/jiraImport.ts`,
+서버는 migration-service `/api/migration/jira`. 토큰은 화면 상태와 요청 본문에만 있고 목업도 저장하지 않는다.
+목업은 경과 시간으로 진행을 계산해 새로고침해도 이어지고, 시연용 토큰 `wrong`은 거부된다.
+테스트는 `__setJiraImportMockSpeed`로 줄인다.
+
 ## 대량 변경 (2026-08-30)
 
 `bulkUpdateIssues(ids, patch)` / `bulkDeleteIssues(ids)` — 이슈마다 `updateIssue`/`deleteIssue`를 거쳐

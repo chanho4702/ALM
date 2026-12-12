@@ -1,0 +1,458 @@
+/* Jira에서 가져오기 — 토큰만. 폭은 설정 화면(settings-page) 컨테이너를 따른다 */
+.project-list-content.jira-import-page {
+  gap: var(--chanho-space-250);
+}
+
+.jira-import-head,
+.jira-import-form,
+.jira-import-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--chanho-space-200);
+  min-width: 0;
+}
+
+.jira-import-head {
+  gap: var(--chanho-space-100);
+}
+
+.jira-import-back {
+  align-self: flex-start;
+  margin-inline-start: calc(var(--chanho-space-150) * -1);
+}
+
+.jira-import-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--chanho-space-50) var(--chanho-space-200);
+  color: var(--chanho-color-text-subtle);
+  font-size: var(--chanho-font-size-100);
+}
+
+.jira-import-lead,
+.jira-import-text,
+.jira-import-help,
+.jira-import-warn,
+.jira-import-note p {
+  margin: 0;
+}
+
+.jira-import-lead,
+.jira-import-help {
+  color: var(--chanho-color-text-subtle);
+}
+
+.jira-import-help,
+.jira-import-warn {
+  font-size: var(--chanho-font-size-75);
+}
+
+.jira-import-warn {
+  color: var(--chanho-color-text-warning);
+}
+
+.jira-import-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--chanho-space-50);
+  color: var(--chanho-color-text-success);
+  font-size: var(--chanho-font-size-100);
+}
+
+.jira-import-icon.is-info {
+  color: var(--chanho-color-text-info);
+}
+.jira-import-icon.is-success {
+  color: var(--chanho-color-text-success);
+}
+.jira-import-icon.is-warning {
+  color: var(--chanho-color-text-warning);
+}
+.jira-import-icon.is-danger {
+  color: var(--chanho-color-text-danger);
+}
+.jira-import-icon.is-neutral {
+  color: var(--chanho-color-text-subtle);
+}
+
+/* 단계 표시 */
+.jira-import-steps {
+  display: flex;
+  gap: var(--chanho-space-50);
+  margin: 0;
+  padding: 0 0 var(--chanho-space-150);
+  border-bottom: 1px solid var(--chanho-color-border-default);
+  list-style: none;
+  overflow-x: auto;
+}
+
+.jira-import-steps button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--chanho-space-100);
+  padding: var(--chanho-space-75) var(--chanho-space-150);
+  border: 0;
+  border-radius: var(--chanho-radius-medium);
+  background: none;
+  color: var(--chanho-color-text-subtle);
+  font: inherit;
+  font-size: var(--chanho-font-size-100);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.jira-import-steps button:hover:not(:disabled) {
+  background: var(--chanho-color-background-neutral-hovered);
+}
+
+.jira-import-steps button:focus-visible,
+.jira-import-person-list button:focus-visible,
+.jira-import-table:focus-visible {
+  outline: 2px solid var(--chanho-color-border-focused);
+  outline-offset: calc(var(--chanho-space-25) * -1);
+}
+
+.jira-import-steps button:disabled {
+  color: var(--chanho-color-text-disabled);
+  cursor: default;
+}
+
+.jira-import-steps .is-current button {
+  background: var(--chanho-color-background-selected);
+  color: var(--chanho-color-text-selected);
+  font-weight: var(--chanho-font-weight-semibold);
+}
+
+.jira-import-step-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--chanho-space-250);
+  height: var(--chanho-space-250);
+  border: 1px solid var(--chanho-color-border-bold);
+  border-radius: var(--chanho-radius-full);
+  font-size: var(--chanho-font-size-75);
+  font-variant-numeric: tabular-nums;
+}
+
+.jira-import-steps .is-current .jira-import-step-index {
+  border-color: var(--chanho-color-background-brand);
+  background: var(--chanho-color-background-brand);
+  color: var(--chanho-color-text-inverse);
+}
+
+.jira-import-steps .is-done .jira-import-step-index {
+  border-color: var(--chanho-color-text-success);
+  color: var(--chanho-color-text-success);
+}
+
+/* 구획 */
+.jira-import-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--chanho-space-200);
+  min-width: 0;
+  padding: var(--chanho-space-250);
+  border: 1px solid var(--chanho-color-border-default);
+  border-radius: var(--chanho-radius-large);
+  background: var(--chanho-color-background-surface);
+}
+
+.jira-import-section-head,
+.jira-import-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--chanho-space-100) var(--chanho-space-200);
+}
+
+.jira-import-section-head h2,
+.jira-import-toolbar p {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.jira-import-section-head h2 {
+  font-size: var(--chanho-font-size-200);
+  font-weight: var(--chanho-font-weight-semibold);
+}
+
+.jira-import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--chanho-space-100) var(--chanho-space-150);
+}
+
+.jira-import-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--chanho-space-100) var(--chanho-space-300);
+}
+
+.jira-import-modes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--chanho-space-150);
+}
+
+.jira-import-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--chanho-space-200);
+}
+
+.jira-import-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--chanho-space-75);
+  padding: var(--chanho-space-150) var(--chanho-space-200);
+  border-radius: var(--chanho-radius-medium);
+  background: var(--chanho-color-background-info-subtle);
+  font-size: var(--chanho-font-size-100);
+}
+
+.jira-import-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--chanho-space-25);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.jira-import-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--chanho-space-100) var(--chanho-space-300);
+  margin: 0;
+}
+
+.jira-import-facts dt,
+.jira-import-stats dt {
+  color: var(--chanho-color-text-subtle);
+}
+
+.jira-import-facts dd,
+.jira-import-stats dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.jira-import-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--chanho-space-200);
+  margin: 0;
+}
+
+.jira-import-stats dt {
+  font-size: var(--chanho-font-size-75);
+}
+
+.jira-import-stats dd:not(.jira-import-help) {
+  font-size: var(--chanho-font-size-300);
+  font-weight: var(--chanho-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 점검표·기록 */
+.jira-import-checks {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jira-import-checks li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--chanho-space-50) var(--chanho-space-150);
+  padding-block: var(--chanho-space-100);
+  border-top: 1px solid var(--chanho-color-border-default);
+  overflow-wrap: anywhere;
+}
+
+.jira-import-checks li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.jira-import-checks li:last-child {
+  padding-bottom: 0;
+}
+
+.jira-import-conflicts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--chanho-space-150);
+}
+
+.jira-import-conflicts summary {
+  cursor: pointer;
+}
+
+.jira-import-conflicts ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--chanho-space-50) var(--chanho-space-200);
+  margin: var(--chanho-space-100) 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--chanho-font-size-75);
+}
+
+.jira-import-phases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--chanho-space-50) var(--chanho-space-300);
+  margin: 0;
+  padding-left: var(--chanho-space-200);
+  color: var(--chanho-color-text-subtlest);
+  font-size: var(--chanho-font-size-75);
+}
+
+.jira-import-phases .is-done {
+  color: var(--chanho-color-text-success);
+}
+
+.jira-import-phases .is-current {
+  color: var(--chanho-color-text-default);
+  font-weight: var(--chanho-font-weight-semibold);
+}
+
+/* 짝짓기 */
+.jira-import-match {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jira-import-match li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.2fr) 10rem;
+  align-items: center;
+  gap: var(--chanho-space-150);
+  padding: var(--chanho-space-100) 0;
+  border-top: 1px solid var(--chanho-color-border-default);
+}
+
+.jira-import-match li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.jira-import-match li:last-child {
+  padding-bottom: 0;
+}
+
+.jira-import-arrow {
+  color: var(--chanho-color-text-subtlest);
+}
+
+.jira-import-match-target {
+  min-width: 0;
+}
+
+/* DS Select는 폭이 고정이라 칸에 맞춘다 */
+.jira-import-match-target > * {
+  width: 100%;
+  max-width: none;
+}
+
+.jira-import-person {
+  justify-content: flex-start;
+}
+
+.jira-import-person-popover {
+  display: flex;
+  flex-direction: column;
+  gap: var(--chanho-space-100);
+  width: min(20rem, 90vw);
+}
+
+.jira-import-person-list {
+  max-height: 16rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.jira-import-person-list button {
+  display: flex;
+  align-items: center;
+  gap: var(--chanho-space-100);
+  width: 100%;
+  padding: var(--chanho-space-75) var(--chanho-space-100);
+  border: 0;
+  border-radius: var(--chanho-radius-small);
+  background: none;
+  color: var(--chanho-color-text-default);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.jira-import-person-list button:hover {
+  background: var(--chanho-color-background-neutral-hovered);
+}
+
+/* 표 */
+.jira-import-table {
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.jira-import-table table {
+  min-width: 46rem;
+}
+
+.jira-import-filter {
+  width: 11rem;
+}
+
+.jira-import-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--chanho-space-50);
+  color: var(--chanho-color-text-link);
+  font-size: var(--chanho-font-size-100);
+}
+
+@container (max-width: 620px) {
+  .jira-import-section {
+    padding: var(--chanho-space-200) var(--chanho-space-150);
+  }
+
+  .jira-import-steps button {
+    padding-inline: var(--chanho-space-100);
+  }
+
+  .jira-import-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .jira-import-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .jira-import-match li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--chanho-space-75);
+    padding-block: var(--chanho-space-150);
+  }
+
+  .jira-import-arrow {
+    display: none;
+  }
+
+  .jira-import-checks li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

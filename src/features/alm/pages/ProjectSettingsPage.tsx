@@ -67,6 +67,7 @@ import { ComponentsPanel } from "../components/ComponentsPanel";
 import { PROJECT_COLOR_OPTIONS } from "../components/ProjectAvatar";
 import { TYPE_ICON_OPTIONS } from "../components/typeIcons";
 import { JiraImportPanel } from "../components/JiraImportPanel";
+import { useOrgProfile } from "../components/OrgAccountGate";
 import { PlanningSettingsPanel } from "../components/PlanningSettingsPanel";
 import { RepositoriesPanel } from "../components/development/RepositoriesPanel";
 import { BranchPrefixPanel } from "../components/development/BranchPrefixPanel";
@@ -77,6 +78,7 @@ import { usePriorities } from "../components/usePriorities";
 import {
   PROJECT_SETTINGS_SECTIONS,
   isProjectSettingsSection,
+  JIRA_IMPORT_BASE,
 } from "../components/SettingsSideNav";
 import {
   priorityAppearance,
@@ -123,6 +125,7 @@ export function ProjectSettingsPage({ projects, onProjectsChanged }: ProjectSett
     void listUsers().then(setUsers);
   }, []);
   const navigate = useNavigate();
+  const { isGlobalAdmin } = useOrgProfile();
   const toast = useToast();
 
   const project = projects.find((p) => p.id === projectId);
@@ -820,11 +823,18 @@ export function ProjectSettingsPage({ projects, onProjectsChanged }: ProjectSett
           </Suspense>
         ) : null}
         {section === "import" && resolved ? (
-          <JiraImportPanel
-            projectId={project.id}
-            ctx={{ statuses: resolved.body.statuses, users, types: issueTypes }}
-            onImported={() => void reloadSettings()}
-          />
+          <>
+            {isGlobalAdmin ? (
+              <Banner variant="info" action={{ label: "Jira에서 가져오기", onClick: () => navigate(JIRA_IMPORT_BASE) }}>
+                댓글과 첨부까지 옮기려면 Jira에 바로 연결해 가져오세요. 아래 CSV는 이슈 목록만 옮깁니다.
+              </Banner>
+            ) : null}
+            <JiraImportPanel
+              projectId={project.id}
+              ctx={{ statuses: resolved.body.statuses, users, types: issueTypes }}
+              onImported={() => void reloadSettings()}
+            />
+          </>
         ) : null}
       </main>
 

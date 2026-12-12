@@ -2,6 +2,7 @@ import {
   Bell,
   Bot,
   Command,
+  Import,
   Keyboard,
   ListChecks,
   Moon,
@@ -15,7 +16,7 @@ import { useNavigate } from "react-router";
 import { Button, Dropdown } from "@chanho/react";
 import type { DropdownItem } from "@chanho/react";
 import { useOrgProfile } from "./OrgAccountGate";
-import { ORG_ADMIN_BASE } from "./SettingsSideNav";
+import { JIRA_IMPORT_BASE, ORG_ADMIN_BASE } from "./SettingsSideNav";
 import { useAiTeamActive } from "./useAiTeamActive";
 import { useThemePreference } from "./ThemeToggle";
 
@@ -72,6 +73,12 @@ export function SettingsMenu({
           description: "이슈 타입, 상태 카테고리, 워크플로 스킴을 구성합니다",
           icon: <ListChecks size={16} />,
           onSelect: () => navigate("/settings/issue-types"),
+        },
+        {
+          label: "Jira에서 가져오기",
+          description: "Jira 프로젝트를 이슈, 댓글, 첨부까지 옮깁니다",
+          icon: <Import size={16} />,
+          onSelect: () => navigate(JIRA_IMPORT_BASE),
         },
       ]
     : [];

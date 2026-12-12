@@ -2,6 +2,7 @@
 // 서버가 아직 저장하지 않는 ALM 확장 필드는 조용히 유실시키지 않고 명시적으로 거부한다.
 //
 // 도메인별 구현은 ./api/*.ts — 이 파일은 공개 표면(배럴)만 유지한다. jiraStore 파사드와 테스트가 이 경로로 import한다.
+import type { JiraImportApi } from "./model/jiraImport";
 export {
   STORE_MODE,
 } from "./api/http";
@@ -339,3 +340,6 @@ export {
   runScmSync,
 } from "./api/development";
 export { getInstalledProducts } from "./api/platform";
+
+/** Jira 이관 — 관리자가 이관 화면을 열 때만 내려받는다(store/jiraImport.ts) */
+export const loadJiraImportApi = (): Promise<JiraImportApi> => import("./api/jiraImport").then((module) => module.default);

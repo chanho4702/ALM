@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { LayoutGrid, List, MoreHorizontal, Star } from "lucide-react";
+import { Import, LayoutGrid, List, MoreHorizontal, Star } from "lucide-react";
 import { useNavigate } from "react-router";
 import { Button, Dropdown, EmptyState, Lozenge, Modal, PageHeader, Switch, Table, TextField, useToast } from "@chanho/react";
 import type { TableColumn } from "@chanho/react";
@@ -7,6 +7,8 @@ import type { Project } from "../store/types";
 import { deleteProject, listIssuesPage } from "../store/jiraStore";
 import { listStarredProjectIds, pruneProject, toggleProjectStar } from "../store/uiStore";
 import { ProjectAvatar } from "../components/ProjectAvatar";
+import { useOrgProfile } from "../components/OrgAccountGate";
+import { JIRA_IMPORT_BASE } from "../components/SettingsSideNav";
 import { useTablePrefs } from "../components/useTablePrefs";
 import { formatDate } from "../components/time";
 import "./project-directory.css";
@@ -24,6 +26,7 @@ export interface ProjectListPageProps {
 export function ProjectListPage({ projects, onProjectsChanged }: ProjectListPageProps) {
   const navigate = useNavigate();
   const toast = useToast();
+  const { isGlobalAdmin } = useOrgProfile();
   const [issueCounts, setIssueCounts] = useState<Record<string, number>>({});
   const [countsLoading, setCountsLoading] = useState(true);
   const [countErrors, setCountErrors] = useState<string[]>([]);
@@ -238,8 +241,19 @@ export function ProjectListPage({ projects, onProjectsChanged }: ProjectListPage
         <PageHeader
           title="프로젝트"
           actions={
-            projects.length > 0 ? (
-              <Button onClick={() => navigate("/projects/new")}>새 프로젝트</Button>
+            isGlobalAdmin || projects.length > 0 ? (
+              <>
+                {isGlobalAdmin ? (
+                  <Button
+                    variant="secondary"
+                    iconBefore={<Import size={16} aria-hidden="true" />}
+                    onClick={() => navigate(JIRA_IMPORT_BASE)}
+                  >
+                    Jira에서 가져오기
+                  </Button>
+                ) : null}
+                {projects.length > 0 ? <Button onClick={() => navigate("/projects/new")}>새 프로젝트</Button> : null}
+              </>
             ) : undefined
           }
         />

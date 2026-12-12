@@ -1,5 +1,6 @@
 // localStorage 목업 스토어 — attachments (jiraMock.ts에서 분할, 동작 불변)
 import type { Attachment } from "../types";
+import { importedPng } from "./jiraImportPng";
 import { attachmentPreviewKind, assertAttachmentSize } from "../attachmentLimits";
 import { CURRENT_USER_ID } from "../../../../mock/users";
 import { clone, load, nextId, persist } from "./db";
@@ -53,7 +54,7 @@ export async function downloadAttachment(id: string): Promise<Blob> {
   const data = load();
   const attachment = data.attachments.find((a) => a.id === id);
   if (!attachment) throw new Error("첨부를 찾을 수 없습니다");
-  const blob = attachmentBlobs.get(id);
+  const blob = attachmentBlobs.get(id) ?? importedPng(id);
   if (!blob) throw new Error("첨부 본문이 저장소에 없습니다 (목업은 새로고침 후 바이트를 잃습니다)");
   return blob;
 }

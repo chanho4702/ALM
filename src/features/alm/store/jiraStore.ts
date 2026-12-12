@@ -370,3 +370,5 @@ export const runScmSync = impl.runScmSync;
 /** 설치된 제품(`/api/platform/features`의 products) — 상단바 제품 전환 항목. 실패는 "전부 꺼짐"으로 접힌다 */
 export const getInstalledProducts = impl.getInstalledProducts;
 export type { InstalledProducts } from "./model/platform";
+/** Jira 이관 호출 묶음(지연 로딩) — 화면은 `store/jiraImport.ts`를 쓴다 */
+export const loadJiraImportApi = impl.loadJiraImportApi;
