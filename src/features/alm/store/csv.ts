@@ -140,6 +140,9 @@ const HEADER_ALIASES: Record<string, string[]> = {
   description: ["설명", "description"],
 };
 
+/** 지라 내보내기의 예상 시간 열 — 우리 "예상 시간"(시간)과 달리 **초**로 적힌다 */
+const JIRA_SECONDS_HEADER = "original estimate";
+
 const JIRA_TYPES: Record<string, string> = {
   task: "task",
   story: "story",
@@ -172,6 +175,18 @@ const PRIORITIES: Record<string, IssuePriority> = {
 
 const norm = (value: string) => value.trim().toLowerCase();
 
+/**
+ * 파일에 적힌 날짜(YYYY-MM-DD). 지라의 `18/Dec/26 12:00 AM`에는 시간대가 없어 로컬 시각으로 읽히므로
+ * 로컬 연·월·일을 쓴다 — `toISOString()`은 UTC라 한국에서는 하루 앞당겨진다.
+ */
+function toDateOnly(text: string): string | null {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+  const date = new Date(text);
+  if (Number.isNaN(date.getTime())) return null;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 export function csvToIssueInputs(
   rows: string[][],
   ctx: CsvContext,
@@ -186,6 +201,10 @@ export function csvToIssueInputs(
   ) as Record<keyof typeof HEADER_ALIASES, number>;
   if (col.title < 0) return { inputs: [], errors: [{ row: 1, reason: "제목(Summary) 열이 없습니다" }] };
 
+  // 지라는 라벨마다 "Labels" 열을 하나씩 만든다 — 같은 이름의 열을 모두 읽는다
+  const labelCols = header.flatMap((h, index) => (HEADER_ALIASES.labels.includes(h) ? [index] : []));
+  const estimateInSeconds = header[col.estimate] === JIRA_SECONDS_HEADER;
+
   const inputs: CsvIssueInput[] = [];
   const errors: CsvRowError[] = [];
   const cell = (row: string[], index: number) => (index < 0 ? "" : (row[index] ?? "").trim());
@@ -199,10 +218,14 @@ export function csvToIssueInputs(
     const input: CsvIssueInput = {
       title,
       description: cell(row, col.description),
-      labels: cell(row, col.labels)
-        .split(/[;,]/)
-        .map((l) => l.trim())
-        .filter(Boolean),
+      labels: [
+        ...new Set(
+          labelCols
+            .flatMap((index) => cell(row, index).split(/[;,]/))
+            .map((l) => l.trim())
+            .filter(Boolean),
+        ),
+      ],
       dueDate: null,
       estimateHours: null,
     };
@@ -248,16 +271,19 @@ export function csvToIssueInputs(
     }
     const dueText = cell(row, col.dueDate);
     if (dueText) {
-      const parsed = /^\d{4}-\d{2}-\d{2}$/.test(dueText) ? dueText : new Date(dueText);
-      if (typeof parsed === "string") input.dueDate = parsed;
-      else if (Number.isNaN(parsed.getTime())) return fail(`마감일을 읽을 수 없습니다: ${dueText}`);
-      else input.dueDate = parsed.toISOString().slice(0, 10);
+      input.dueDate = toDateOnly(dueText);
+      if (!input.dueDate) return fail(`마감일을 읽을 수 없습니다: ${dueText}`);
     }
     const estimateText = cell(row, col.estimate);
     if (estimateText) {
-      const hours = Number(estimateText);
-      if (!Number.isFinite(hours) || hours <= 0) return fail(`예상 시간을 읽을 수 없습니다: ${estimateText}`);
-      input.estimateHours = hours;
+      const value = Number(estimateText);
+      if (estimateInSeconds && value === 0) input.estimateHours = null;
+      else {
+        // 서버는 소수 둘째 자리까지 저장한다 — 아주 짧은 추정이 0으로 반올림되지 않게 최소 0.01
+        const hours = estimateInSeconds ? Math.max(Math.round(value / 36) / 100, value > 0 ? 0.01 : 0) : value;
+        if (!Number.isFinite(hours) || hours <= 0) return fail(`예상 시간을 읽을 수 없습니다: ${estimateText}`);
+        input.estimateHours = hours;
+      }
     }
     inputs.push(input);
   });

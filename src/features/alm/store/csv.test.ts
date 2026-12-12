@@ -113,6 +113,41 @@ describe("CSV → 이슈 입력 (지라 내보내기 헤더 호환)", () => {
     ]);
   });
 
+  it("지라가 내보낸 마감일은 시간대와 무관하게 적힌 날짜 그대로다", () => {
+    const { inputs, errors } = csvToIssueInputs(
+      parseCsv(
+        [
+          "Issue key,Summary,Due date",
+          'PAY-1,지라 기본 형식,"18/Dec/26 12:00 AM"',
+          "PAY-2,ISO 시각,2026-12-18T00:00:00",
+          "PAY-3,읽을 수 없는 날짜,언젠가",
+        ].join("\n"),
+      ),
+      ctx,
+    );
+    expect(inputs.map((i) => i.dueDate)).toEqual(["2026-12-18", "2026-12-18"]);
+    expect(errors).toEqual([{ row: 4, reason: "마감일을 읽을 수 없습니다: 언젠가" }]);
+  });
+
+  it("지라 Original Estimate는 초라서 시간으로 바꾸고, 0은 예상 없음으로 읽는다", () => {
+    const jira = csvToIssueInputs(
+      parseCsv("Issue key,Summary,Original Estimate\nPAY-1,하루,28800\nPAY-2,한 시간 반,5400\nPAY-3,없음,0"),
+      ctx,
+    );
+    expect(jira.errors).toEqual([]);
+    expect(jira.inputs.map((i) => i.estimateHours)).toEqual([8, 1.5, null]);
+    // 우리 내보내기의 "예상 시간"은 시간 그대로다
+    expect(csvToIssueInputs(parseCsv("키,제목,예상 시간\nALM-1,여덟 시간,8"), ctx).inputs[0].estimateHours).toBe(8);
+  });
+
+  it("지라가 라벨마다 따로 만든 Labels 열을 모두 모은다", () => {
+    const { inputs } = csvToIssueInputs(
+      parseCsv("Issue key,Summary,Labels,Labels,Labels\nPAY-1,여러 라벨,결제,정책,결제\nPAY-2,하나,API,,"),
+      ctx,
+    );
+    expect(inputs.map((i) => i.labels)).toEqual([["결제", "정책"], ["API"]]);
+  });
+
   it("제목 열이 없으면 전체를 거부한다", () => {
     const { inputs, errors } = csvToIssueInputs(parseCsv("키,상태\nALM-1,할 일"), ctx);
     expect(inputs).toEqual([]);
