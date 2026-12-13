@@ -20,13 +20,11 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { Issue, IssueChange, ProjectWorklogRow, Sprint, VelocityReport, VelocityUnit, WorkflowStatus } from "../store/types";
+import type { ProjectWorklogRow, Sprint, VelocityReport, VelocityUnit, WorkflowStatus } from "../store/types";
 import { getVelocity } from "../store/jiraStore";
 import { WorklogTable } from "../components/DashboardGadgets";
 import { recentRange, worklogSummary } from "./worklogMetrics";
 import {
-  listIssues,
-  listProjectChangeWindow,
   listProjectStatuses,
   listSprints,
   listUsers,
@@ -41,7 +39,8 @@ import { estimateSummary, formatPlannedRange, RESOLUTION_LABELS } from "../compo
 import { ResolutionGlyph } from "../components/ResolutionGlyph";
 import { ValueWithIcon } from "../components/ValueWithIcon";
 import { todayKey } from "./dashboardMetrics";
-import { burndownSeries, historySince, sprintReport, type BurndownUnit } from "./reportMetrics";
+import { loadProjectScope, loadSprintScope, type ReportScope } from "./reportData";
+import { burndownSeries, sprintReport, type BurndownUnit } from "./reportMetrics";
 import { burnupSeries, controlChart, cumulativeFlow } from "./reportMetricsExt";
 import {
   BurnupCard,
@@ -68,6 +67,21 @@ const UNIT_LABELS: Record<BurndownUnit, string> = { hours: "예상 시간", coun
 /** 속도 리포트 단위(V30) — 서버 `reports/velocity?unit=` 어휘 */
 const VELOCITY_UNIT_LABELS: Record<VelocityUnit, string> = { points: "스토리 포인트", hours: "예상 시간", count: "이슈 수" };
 
+interface ReportBase {
+  projectId: string;
+  sprints: Sprint[];
+  statuses: WorkflowStatus[];
+  users: User[];
+  worklogRows: ProjectWorklogRow[];
+}
+
+// 로딩 중 기본값 — 렌더마다 새 배열이면 메모가 매번 깨진다
+const NO_SPRINTS: Sprint[] = [];
+const NO_STATUSES: WorkflowStatus[] = [];
+const NO_USERS: User[] = [];
+const NO_WORKLOGS: ProjectWorklogRow[] = [];
+const NO_CHANGES: ReportScope["changes"] = [];
+
 /** 오늘 포함 최근 `days`일의 첫날(YYYY-MM-DD, 로컬) — 누적 흐름·컨트롤 차트의 기간 시작 */
 function rangeStartDay(days: number): string {
   const date = new Date();
@@ -91,12 +105,10 @@ function defaultSprint(sprints: Sprint[]): Sprint | null {
  */
 export function ReportsPage() {
   const { projectId } = useParams();
-  const [issues, setIssues] = useState<Issue[] | null>(null);
-  const [sprints, setSprints] = useState<Sprint[]>([]);
-  const [statuses, setStatuses] = useState<WorkflowStatus[]>([]);
-  const [changes, setChanges] = useState<IssueChange[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
-  const [worklogRows, setWorklogRows] = useState<ProjectWorklogRow[]>([]);
+  /** 모든 리포트가 쓰는 공통 자료. 이슈·이력은 고른 리포트의 것만 따로 읽는다(scopes) */
+  const [base, setBase] = useState<ReportBase | null>(null);
+  /** 리포트(스프린트)별 이슈·이력 — 한 번 읽은 것은 다시 고를 때 쓰고, base가 새로 오면 다시 읽는다 */
+  const [scopes, setScopes] = useState<Record<string, { base: ReportBase; scope: ReportScope }>>({});
   const [sprintId, setSprintId] = useState<string | null>(null);
   // null = 아직 고르지 않음. 예상 미입력이 있으면 이슈 수 기준이 정직하다 — 시간 기준은 빈 이슈를 0으로 센다
   const [unit, setUnit] = useState<BurndownUnit | null>(null);
@@ -104,48 +116,32 @@ export function ReportsPage() {
 
   /** 로드 실패 문구 — 스피너에 멈추지 않고 서버가 준 문구(예: 503)로 드러낸다 */
   const [loadError, setLoadError] = useState<string | null>(null);
-  /** 기간 안 변경 이력이 서버 상한을 넘어 오래된 쪽이 잘렸다 — 선이 그만큼 부정확할 수 있다고 알린다 */
-  const [historyTruncated, setHistoryTruncated] = useState(false);
 
   const generation = useRef(0);
   const reload = useCallback(async () => {
     if (!projectId) return;
     const mine = ++generation.current;
-    let loaded;
     try {
-      const sprintList = await listSprints(projectId);
-      // 변경 이력은 리포트에 필요한 기간만 — 서버도 상한(20000)을 둔다(감사 A-08)
-      const since = historySince(sprintList, rangeStartDay(RANGE_DAYS));
-      const [issueList, statusList, changeWindow, userList, worklogList] = await Promise.all([
-        listIssues(projectId),
+      const [sprints, statuses, users, worklogRows] = await Promise.all([
+        listSprints(projectId),
         listProjectStatuses(projectId),
-        listProjectChangeWindow(projectId, { since }),
         listUsers(),
         listProjectWorklogs(projectId, recentRange(RANGE_DAYS)),
       ]);
-      loaded = [issueList, sprintList, statusList, changeWindow, userList, worklogList] as const;
+      if (mine !== generation.current) return;
+      setLoadError(null);
+      setBase({ projectId, sprints, statuses, users, worklogRows });
+      setSprintId((current) => current ?? defaultSprint(sprints)?.id ?? null);
     } catch (error) {
       if (mine === generation.current) {
         setLoadError(error instanceof Error ? error.message : "잠시 후 다시 시도해 주세요.");
       }
-      return;
     }
-    if (mine !== generation.current) return;
-    const [issueList, sprintList, statusList, changeWindow, userList, worklogList] = loaded;
-    const changeList = changeWindow.items;
-    setHistoryTruncated(changeWindow.truncated);
-    setLoadError(null);
-    setIssues(issueList);
-    setSprints(sprintList);
-    setStatuses(statusList);
-    setChanges(changeList);
-    setUsers(userList);
-    setWorklogRows(worklogList);
-    setSprintId((current) => current ?? defaultSprint(sprintList)?.id ?? null);
   }, [projectId]);
 
   useEffect(() => {
-    setIssues(null);
+    setBase(null);
+    setScopes({});
     setSprintId(null);
     setLoadError(null);
     void reload();
@@ -159,7 +155,43 @@ export function ReportsPage() {
     "color-background-brand",
   ] as const);
   const today = todayKey();
+  const sprints = base?.sprints ?? NO_SPRINTS;
+  const statuses = base?.statuses ?? NO_STATUSES;
+  const users = base?.users ?? NO_USERS;
+  const worklogRows = base?.worklogRows ?? NO_WORKLOGS;
   const sprint = sprints.find((s) => s.id === sprintId) ?? null;
+
+  /** 지금 리포트에 필요한 이슈·이력 묶음. 벨로시티(서버 집계)와 워크로그는 이슈가 필요 없다 */
+  const scopeKey = SPRINT_SCOPED.has(kind)
+    ? sprint && `sprint:${sprint.id}`
+    : kind === "cfd" || kind === "control"
+      ? kind
+      : null;
+  const entry = scopeKey ? scopes[scopeKey] : undefined;
+  const scopeStale = scopeKey !== null && base !== null && entry?.base !== base;
+  useEffect(() => {
+    if (!scopeStale || !base || !scopeKey) return;
+    let cancelled = false;
+    const load =
+      sprint && SPRINT_SCOPED.has(kind)
+        ? loadSprintScope(base.projectId, sprint, todayKey())
+        : loadProjectScope(base.projectId, kind === "control" ? "control" : "cfd", base.statuses, rangeStartDay(RANGE_DAYS));
+    load.then(
+      (scope) => {
+        if (!cancelled) setScopes((prev) => ({ ...prev, [scopeKey]: { base, scope } }));
+      },
+      (error: unknown) => {
+        if (!cancelled) setLoadError(error instanceof Error ? error.message : "잠시 후 다시 시도해 주세요.");
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+    // sprint·kind는 scopeKey에, 다시 읽기는 base에 담겨 있다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopeStale, base, scopeKey]);
+  const issues = entry?.scope.issues ?? null;
+  const changes = entry?.scope.changes ?? NO_CHANGES;
 
   const sprintMissingEstimates = useMemo(
     () =>
@@ -235,9 +267,9 @@ export function ReportsPage() {
   const control = useMemo(
     () =>
       issues && kind === "control"
-        ? controlChart({ issues, changes, statuses, from: rangeFrom, to: today })
+        ? controlChart({ issues, changes, statuses, from: rangeFrom, to: today, historyFrom: entry?.scope.historyFrom })
         : null,
-    [issues, changes, statuses, rangeFrom, today, kind],
+    [issues, changes, statuses, rangeFrom, today, kind, entry],
   );
 
   if (loadError !== null) {
@@ -251,7 +283,8 @@ export function ReportsPage() {
               label: "다시 시도",
               onClick: () => {
                 setLoadError(null);
-                setIssues(null);
+                setBase(null);
+                setScopes({});
                 void reload();
               },
             }}
@@ -261,17 +294,22 @@ export function ReportsPage() {
     );
   }
 
-  if (issues === null) {
+  if (base === null || (SPRINT_SCOPED.has(kind) && scopeKey !== null && issues === null)) {
     return (
       <BlockSkeleton label="리포트 불러오는 중" height={360} actions={2} />
     );
   }
 
-  const truncatedBanner = historyTruncated ? (
-    <Banner variant="warning">
-      변경 이력이 많아 최근 {CHANGE_HISTORY_MAX_LIMIT.toLocaleString()}건만 반영했습니다 — 오래된 구간의 선은 부정확할 수 있습니다.
-    </Banner>
-  ) : null;
+  const truncatedBanner = (
+    <>
+      {entry?.scope.notice ? <Banner variant="warning">{entry.scope.notice}</Banner> : null}
+      {entry?.scope.historyTruncated ? (
+        <Banner variant="warning">
+          변경 이력이 많아 최근 {CHANGE_HISTORY_MAX_LIMIT.toLocaleString()}건만 반영했습니다 — 오래된 구간의 선은 부정확할 수 있습니다.
+        </Banner>
+      ) : null}
+    </>
+  );
 
   // 라벨은 접근성 이름으로 남기고 시각적으로만 감춘다 — 툴바를 한 줄로
   const kindSelect = (
@@ -342,6 +380,16 @@ export function ReportsPage() {
                   ))}
                 </ul>
               ) : null}
+            </Card>
+          ) : null}
+          {scopeKey !== null && issues === null ? (
+            <Card
+              padding="md"
+              title={REPORT_OPTIONS.find((option) => option.value === kind)?.label}
+              role="status"
+              aria-label="리포트 불러오는 중"
+            >
+              <SkeletonText lines={4} />
             </Card>
           ) : null}
           {flow ? <CumulativeFlowCard points={flow} /> : null}

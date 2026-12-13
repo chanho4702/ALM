@@ -17,7 +17,7 @@
 | `/projects/new` | ProjectCreatePage | 템플릿(빈/스크럼/칸반/버그 트래킹/**데모 프로젝트**) 미리보기 생성. "데모 프로젝트"는 `store/sampleData.ts` 공용 시더가 이슈 46·스프린트 3·릴리스 3·컴포넌트 4·코멘트 15·워크로그 12를 채운다 — 목업·REST 같은 코드, 관리자 롤 불필요, 여러 번 만들면 키만 다른 데모가 하나씩 더 생긴다 |
 | `/projects/:id/board` | BoardRedirect | 기본 보드로 redirect (?issue 쿼리 보존) |
 | `/projects/:id/boards/:boardId` | BoardPage | 칸반: 동적 상태 컬럼, DnD, 퀵필터, 스윔레인(담당자/에픽), WIP |
-| `/projects/:id/backlog` | BacklogPage | 스프린트 패널 + 백로그, DnD 랭크/이동 |
+| `/projects/:id/backlog` | BacklogPage | 스프린트 패널(1,000개까지) + 백로그(끝나지 않은 이슈만, 100개씩 "더 보기"), DnD 랭크/이동. 덜 받은 패널의 건수·합계는 서버 값, 보이는 끝에 놓으면 안 보이는 다음 이슈 앞에 놓는다(`backlogData.ts`) |
 | `/projects/:id/issues` | IssueListPage | 목록: 필터 6종 + 정렬 테이블, ?issue=키로 상세 모달 |
 | `/projects/:id/triage` | TriageInboxPage(lazy) | **트리아지 인박스**(V35, Linear Triage) — 뷰 탭 "트리아지"는 프로젝트 설정 › 트리아지에서 켠 경우만(`useTriageEnabled`). 대기·보류·전체 탭, 왼쪽 목록 + 오른쪽 상세, 수락(상태·담당자·우선순위·코멘트)·중복(원본 검색)·거절(이유)·보류(프리셋), 키 j/k·1·2·3·H. 대기 이슈는 일반 전환이 막혀 있어 상태 버튼을 두지 않는다 |
 | `/projects/:id/commits` | CommitsPage(lazy) | **커밋**(V41, 지라 Code·Development) — 등록 저장소 커밋 ∪ 이 프로젝트 이슈에 이어진 커밋, 날짜별 최근 순·커서 "더 보기"(30건). 연결 이슈 칩 → `?issue=` 상세. 빈 상태는 저장소 설정 바로 가기. 실시간 development 신호에 첫 쪽 재조회. 이슈 상세의 **개발 패널**(`components/development/IssueDevelopmentPanel` — 요약 → 펼침 커밋·PR, 빈 상태 키 안내 + 브랜치 이름 복사)·미리보기 "개발" 줄·프로젝트 설정 "저장소"(`RepositoriesPanel`)가 같은 모듈 |

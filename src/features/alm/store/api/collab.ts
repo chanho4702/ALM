@@ -3,7 +3,7 @@ import type { Comment, Worklog, IssueLinkType, IssueLink, Activity, Issue, Board
 import { toBackendId, type IssueDto, mapIssue } from "../mapping";
 import { extractMentionIds } from "../richText";
 import type { IssueLinkView } from "../jiraMock";
-import { MAX_SEARCH_PAGE_SIZE } from "../issueSearch";
+import { type BoardIssueWindow, MAX_SEARCH_PAGE_SIZE, type ProjectLinkWindow } from "../issueSearch";
 import { json, sharedApiFetch, issueDto, searchParams } from "./http";
 import { updateIssue, type IssuePage, findIssues, type IssuePageDto } from "./issues";
 
@@ -133,6 +133,12 @@ interface LinkViewDto {
   restricted?: boolean;
 }
 
+/** `X-Total-Count` — 상한으로 자르기 전 건수. 헤더가 없으면(옛 서버) null */
+function totalCountOf(response: Response): number | null {
+  const header = response.headers.get("X-Total-Count");
+  return header !== null && /^\d+$/.test(header.trim()) ? Number(header) : null;
+}
+
 function mapLink(dto: LinkDto): IssueLink {
   return {
     id: String(dto.id),
@@ -152,6 +158,13 @@ export async function listIssueLinks(issueId: string): Promise<IssueLinkView[]> 
     direction: row.direction,
     restricted: row.restricted === true,
   }));
+}
+
+/** 프로젝트에 걸린 링크를 한 번에 — 출발이나 도착이 이 프로젝트면 나온다(상대 이슈는 id만) */
+export async function listProjectLinks(projectId: string): Promise<ProjectLinkWindow> {
+  const response = await sharedApiFetch(`/api/alm/projects/${toBackendId(projectId)}/links`);
+  const items = (await json<LinkDto[]>(response)).map(mapLink);
+  return { items, total: totalCountOf(response) ?? items.length };
 }
 
 /** 경로의 이슈가 source — blocks면 "source가 target을 차단" */
@@ -337,11 +350,18 @@ export async function deleteBoard(id: string): Promise<void> {
   await json(await sharedApiFetch(`/api/alm/boards/${toBackendId(id)}`, { method: "DELETE" }));
 }
 
+/**
+ * 보드 카드 — 서버가 보드당 최대 2000장만 주고, 칸반은 완료된 지 14일 넘은 이슈를 뺀다(ALM-2).
+ * `X-Total-Count`가 상한 전 건수다. 헤더가 없는 옛 서버는 `total: null`(화면은 안내 없이 예전처럼 그린다).
+ */
+export async function listBoardIssueWindow(boardId: string): Promise<BoardIssueWindow> {
+  const response = await sharedApiFetch(`/api/alm/boards/${toBackendId(boardId)}/issues`);
+  const items = (await json<IssueDto[]>(response)).map((row, index) => mapIssue(row, index + 1));
+  return { items, total: totalCountOf(response) };
+}
+
 export async function listBoardIssues(boardId: string): Promise<Issue[]> {
-  const rows = await json<IssueDto[]>(
-    await sharedApiFetch(`/api/alm/boards/${toBackendId(boardId)}/issues`),
-  );
-  return rows.map((row, index) => mapIssue(row, index + 1));
+  return (await listBoardIssueWindow(boardId)).items;
 }
 
 // ── 웹 링크(F-08) — `GET/POST /api/alm/issues/{id}/web-links`, `DELETE /api/alm/web-links/{id}` ──

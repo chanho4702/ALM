@@ -3,9 +3,11 @@ import type { Issue, User, WorkflowStatus } from "../store/types";
 import {
   assigneeDistribution,
   dueRows,
-  recentlyUpdated,
+  kindCounts,
   remainingDays,
+  shiftDay,
   statusDistribution,
+  toCounts,
   workProgress,
 } from "./dashboardMetrics";
 
@@ -130,7 +132,7 @@ describe("dueRows", () => {
 describe("statusDistribution", () => {
   it("커스텀 상태를 순서대로 세고 0건도 남긴다", () => {
     const rows = statusDistribution(
-      [issue({ id: "1", status: "review" }), issue({ id: "2", status: "todo" })],
+      toCounts([{ key: "review", count: 1 }, { key: "todo", count: 1 }]),
       STATUSES,
     );
 
@@ -146,12 +148,7 @@ describe("statusDistribution", () => {
 describe("assigneeDistribution", () => {
   it("많은 순으로 정렬하고 미지정을 마지막에 둔다", () => {
     const rows = assigneeDistribution(
-      [
-        issue({ id: "1", assigneeId: "u2" }),
-        issue({ id: "2", assigneeId: "u2" }),
-        issue({ id: "3", assigneeId: "u1" }),
-        issue({ id: "4", assigneeId: null }),
-      ],
+      toCounts([{ key: "u1", count: 1 }, { key: "unassigned", count: 1 }, { key: "u2", count: 2 }]),
       USERS,
     );
 
@@ -165,11 +162,7 @@ describe("assigneeDistribution", () => {
   it("상한을 넘으면 나머지를 기타로 접는다", () => {
     const users: User[] = ["u1", "u2", "u3"].map((id, i) => ({ id, name: `사용자${i}` }));
     const rows = assigneeDistribution(
-      [
-        issue({ id: "1", assigneeId: "u1" }),
-        issue({ id: "2", assigneeId: "u2" }),
-        issue({ id: "3", assigneeId: "u3" }),
-      ],
+      toCounts([{ key: "u1", count: 1 }, { key: "u2", count: 1 }, { key: "u3", count: 1 }]),
       users,
       { limit: 2 },
     );
@@ -179,18 +172,22 @@ describe("assigneeDistribution", () => {
   });
 });
 
-describe("recentlyUpdated", () => {
-  it("수정 시각 내림차순으로 상한까지 준다", () => {
-    const rows = recentlyUpdated(
-      [
-        issue({ id: "1", updatedAt: "2026-08-20T00:00:00.000Z" }),
-        issue({ id: "2", updatedAt: "2026-08-27T00:00:00.000Z" }),
-        issue({ id: "3", updatedAt: "2026-08-25T00:00:00.000Z" }),
-      ],
-      2,
-    );
+describe("kindCounts", () => {
+  it("상태별 건수를 의미로 접고, 같은 의미의 상태는 더한다", () => {
+    const counts = toCounts([
+      { key: "todo", count: 5 },
+      { key: "review", count: 2 },
+      { key: "inprogress", count: 3 },
+      { key: "done", count: 40 },
+    ]);
+    expect(kindCounts(counts, STATUSES)).toEqual({ new: 5, active: 5, complete: 40 });
+  });
+});
 
-    expect(rows.map((r) => r.id)).toEqual(["2", "3"]);
+describe("shiftDay", () => {
+  it("달 경계를 넘어 더하고 뺀다", () => {
+    expect(shiftDay("2026-08-28", 7)).toBe("2026-09-04");
+    expect(shiftDay("2026-09-01", -1)).toBe("2026-08-31");
   });
 });
 

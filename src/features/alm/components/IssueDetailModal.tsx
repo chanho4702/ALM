@@ -31,7 +31,6 @@ import {
   deleteWorklog,
   getCurrentUser,
   getIssueByKey,
-  findIssues,
   getMyProjectRole,
   listActivity,
   aggregateIssues,
@@ -61,6 +60,7 @@ import { StatusGlyph } from "./StatusGlyph";
 import { StatusTransitionButton } from "./transitions/StatusTransitionButton";
 import { IssueFlagControl } from "./IssueFlagControl";
 import { IssueFlagMark } from "./IssueCard";
+import { useIssueCandidates } from "./useIssueCandidates";
 import { useIssueTypes } from "./useIssueTypes";
 import { Archive, CalendarX2, ChevronRight, Copy, ExternalLink, GitBranch, GitCommitHorizontal, Lock, Plus, Star, Trash2, UserRound } from "lucide-react";
 import { useLinkTypes } from "./useLinkTypes";
@@ -105,52 +105,6 @@ const NO_VERSION = "__no_version__";
 const UNASSIGNED = "unassigned";
 const BACKLOG = "backlog";
 const NO_PARENT = "none";
-
-/**
- * 상위 항목·링크 대상 후보를 한 번에 보여 줄 수 — 프로젝트 전체를 읽지 않고 최근 수정 순으로 이만큼만 받는다.
- * 후보가 더 있으면 검색 칸이 나타나 서버 검색(키·제목·설명)으로 좁힌다.
- */
-export const CANDIDATE_LIMIT = 50;
-const CANDIDATE_SEARCH_DELAY_MS = 250;
-
-interface CandidatePool {
-  items: Issue[];
-  total: number;
-}
-
-/**
- * 후보 목록 — 프로젝트 안에서 검색어(비면 최근 수정 순)로 서버 검색 한 페이지만 읽는다. 늦게 온 응답은 버린다.
- * `enabled`가 거짓이면 묻지 않는다(링크 폼이 접혀 있을 때).
- */
-function useCandidatePool(projectId: string | undefined, query: string, enabled: boolean): CandidatePool {
-  const [pool, setPool] = useState<CandidatePool>({ items: [], total: 0 });
-  useEffect(() => {
-    if (!projectId || !enabled) return;
-    let cancelled = false;
-    const text = query.trim();
-    const timer = setTimeout(
-      () => {
-        void findIssues(
-          { projectIds: [projectId], text: text || undefined },
-          { page: 0, size: CANDIDATE_LIMIT },
-          { field: "updated", dir: "desc" },
-        )
-          .then((page) => {
-            if (!cancelled) setPool({ items: page.items, total: page.total });
-          })
-          .catch(() => {
-            if (!cancelled) setPool({ items: [], total: 0 });
-          });
-      },
-      text ? CANDIDATE_SEARCH_DELAY_MS : 0,
-    );
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [projectId, query, enabled]);
-  return pool;
-}
 
 /** 모달이 들고 있는 입력 초안 — 충돌 해소 때 누른 순간의 값으로 저장 본문을 다시 만든다 */
 interface EditDrafts {
@@ -340,8 +294,8 @@ export function IssueDetailModal({ issueKey, onClose, onIssueChanged }: IssueDet
     };
   }, [issue?.id, issue?.parentId]);
 
-  const parentPool = useCandidatePool(issue?.projectId, parentQuery, Boolean(issue));
-  const linkPool = useCandidatePool(issue?.projectId, linkQuery, linkFormOpen);
+  const parentPool = useIssueCandidates(issue?.projectId, parentQuery, Boolean(issue));
+  const linkPool = useIssueCandidates(issue?.projectId, linkQuery, linkFormOpen);
 
   useEffect(() => {
     let cancelled = false;

@@ -3,6 +3,7 @@ import { statusKind } from "../components/labels";
 import {
   addDays,
   candidates,
+  changesOf,
   dayOf,
   daysBetween,
   endOfLocalDay,
@@ -46,6 +47,7 @@ export function burnupSeries(input: {
 }): BurnupSeries {
   const { sprint, issues, changes, statuses, unit, today } = input;
   const pool = candidates(sprint.id, issues, changes);
+  const historyOf = changesOf(changes);
   const startDay = sprint.plannedStart ?? (sprint.startedAt ? dayOf(sprint.startedAt) : null);
   if (!startDay || (sprint.state === "planned" && !sprint.startedAt)) {
     return { unit, started: false, points: [] };
@@ -62,7 +64,7 @@ export function burnupSeries(input: {
     let scope = 0;
     let completed = 0;
     for (const issue of pool) {
-      const state = stateAt(issue, changes, at);
+      const state = stateAt(issue, historyOf(issue), at);
       const inSprint = state.replayed ? state.sprintId === sprint.id : issue.sprintId === sprint.id;
       if (!inSprint) continue;
       scope += weight(issue);
@@ -104,6 +106,7 @@ export function velocitySeries(input: {
   unit: BurndownUnit;
 }): VelocityRow[] {
   const { sprints, issues, changes, statuses, unit } = input;
+  const historyOf = changesOf(changes);
   const weight = weightOf(unit);
   return sprints
     .filter((sprint): sprint is Sprint & { completedAt: string } => sprint.state === "done" && !!sprint.completedAt)
@@ -114,11 +117,11 @@ export function velocitySeries(input: {
       let committed = 0;
       let completed = 0;
       for (const issue of pool) {
-        const atStart = stateAt(issue, changes, startedAt);
+        const atStart = stateAt(issue, historyOf(issue), startedAt);
         const inAtStart = atStart.replayed ? atStart.sprintId === sprint.id : issue.sprintId === sprint.id;
         if (inAtStart) committed += weight(issue);
         // 완료 처리로 옮겨간 순간은 빼고 본다 — 이관 직전 소속이 이 스프린트의 결과다
-        const atEnd = stateAt(issue, changes, sprint.completedAt, sprint.completedAt);
+        const atEnd = stateAt(issue, historyOf(issue), sprint.completedAt, sprint.completedAt);
         const inAtEnd = atEnd.replayed ? atEnd.sprintId === sprint.id : issue.sprintId === sprint.id;
         if (inAtEnd && statusKind(statuses, atEnd.status) === "complete") completed += weight(issue);
       }
@@ -144,6 +147,7 @@ export function cumulativeFlow(input: {
   to: string;
 }): FlowPoint[] {
   const { issues, changes, statuses, from, to } = input;
+  const historyOf = changesOf(changes);
   const span = Math.min(Math.max(daysBetween(from, to), 0), MAX_DAYS - 1);
   const points: FlowPoint[] = [];
   for (let offset = 0; offset <= span; offset += 1) {
@@ -152,7 +156,7 @@ export function cumulativeFlow(input: {
     const point: FlowPoint = { date, new: 0, active: 0, complete: 0 };
     for (const issue of issues) {
       if (issue.createdAt > at) continue;
-      const state = stateAt(issue, changes, at);
+      const state = stateAt(issue, historyOf(issue), at);
       point[statusKind(statuses, state.status)] += 1;
     }
     points.push(point);
@@ -173,6 +177,8 @@ export interface CycleTimePoint {
 export interface ControlChart {
   points: CycleTimePoint[];
   averageDays: number | null;
+  /** 기간 안에 끝났지만 이력이 시작까지 닿지 않아 사이클 타임을 모르는 이슈 수 — 점과 평균에서 뺀다 */
+  unknownCount: number;
 }
 
 /** 기간 안에 완료된 이슈의 사이클 타임 — 진행 의미에 처음 들어간 시각부터 마지막 완료 시각까지 */
@@ -182,20 +188,28 @@ export function controlChart(input: {
   statuses: WorkflowStatus[];
   from: string;
   to: string;
+  /** 상태 이력이 빠짐없이 있는 시작 시각. 이보다 먼저 만든 이슈는 처음 진행한 때를 알 수 없다. 없으면 전부 있다 */
+  historyFrom?: string | null;
 }): ControlChart {
-  const { issues, changes, statuses, from, to } = input;
+  const { issues, changes, statuses, from, to, historyFrom = null } = input;
+  const historyOf = changesOf(changes);
   const fromAt = startOfLocalDay(from);
   const toAt = endOfLocalDay(to);
   const points: CycleTimePoint[] = [];
+  let unknownCount = 0;
   for (const issue of issues) {
     if (statusKind(statuses, issue.status) !== "complete") continue;
-    const mine = changes
-      .filter((change) => change.issueId === issue.id && change.field === "status")
+    const mine = historyOf(issue)
+      .filter((change) => change.field === "status")
       .sort((a, b) => a.at.localeCompare(b.at));
     const completedAt = [...mine].reverse().find(
       (change) => statusKind(statuses, change.toValue ?? "") === "complete",
     )?.at;
     if (!completedAt || completedAt < fromAt || completedAt > toAt) continue;
+    if (historyFrom !== null && Date.parse(issue.createdAt) < Date.parse(historyFrom)) {
+      unknownCount += 1;
+      continue;
+    }
     const startedAt =
       mine.find(
         (change) => change.fromValue !== null && statusKind(statuses, change.toValue ?? "") === "active",
@@ -213,5 +227,5 @@ export function controlChart(input: {
     points.length === 0
       ? null
       : Math.round((points.reduce((sum, p) => sum + p.cycleDays, 0) / points.length) * 10) / 10;
-  return { points, averageDays };
+  return { points, averageDays, unknownCount };
 }

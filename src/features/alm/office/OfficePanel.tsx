@@ -63,6 +63,10 @@ export type PanelTarget = { kind: "persona"; persona: AgentOfficePersona } | { k
 export interface GoalsView {
   status: "idle" | "loading" | "ready" | "error";
   goals: EpicGoal[];
+  /** 큰 프로젝트면 무엇으로 요약했나(`EpicDigest.source`) — `goals`는 일부이고 진행은 바로 아래 이슈만 센 값이다. null이면 전부 */
+  summary: "epic" | "parent" | null;
+  /** 요약일 때 끝나지 않은 에픽 전체 수. 모르면 null */
+  openTotal: number | null;
   statuses: WorkflowStatus[];
   types: IssueTypeDef[];
   retry: () => void;
@@ -742,7 +746,15 @@ function GoalsSection({ goals, links }: { goals: GoalsView; links: OfficeLinks }
       <ListSkeleton label="목표를 불러오는 중" rows={3} media="none" lines={2} />
     );
   } else if (goals.goals.length === 0) {
-    body = <p className="office-panel-empty">아직 목표(에픽)가 없습니다</p>;
+    body = (
+      <p className="office-panel-empty">
+        {goals.summary === null
+          ? "아직 목표(에픽)가 없습니다"
+          : goals.summary === "epic"
+            ? "진행 중인 목표(에픽)가 없습니다"
+            : "이슈가 많고 에픽이 없어 목표를 요약하지 못했습니다. 에픽을 만들면 여기에 나옵니다."}
+      </p>
+    );
   } else {
     body = (
       <>
@@ -761,11 +773,24 @@ function GoalsSection({ goals, links }: { goals: GoalsView; links: OfficeLinks }
             완료된 목표 {done.length}개 더 보기
           </Button>
         ) : null}
+        {goals.summary === "parent" ? (
+          <p className="office-panel-empty">
+            이슈가 많고 에픽이 없어, 최근에 바뀐 이슈의 상위 이슈 중 끝나지 않은 것만 보여 줍니다. 진행은 바로 아래 이슈만 센 값입니다.
+          </p>
+        ) : null}
+        {goals.summary === "epic" && goals.openTotal !== null ? (
+          <p className="office-panel-empty">
+            {goals.openTotal > goals.goals.length
+              ? `이슈가 많아 끝나지 않은 목표 ${goals.openTotal.toLocaleString()}개 중 ${goals.goals.length}개만 보여 줍니다. `
+              : "이슈가 많아 끝나지 않은 목표만 보여 줍니다. "}
+            진행은 에픽 바로 아래 이슈만 센 값입니다.
+          </p>
+        ) : null}
       </>
     );
   }
   return (
-    <Section title="지금 만드는 것" count={goals.status === "ready" || goals.goals.length > 0 ? goals.goals.length : undefined}>
+    <Section title="지금 만드는 것" count={goals.summary !== "parent" && (goals.status === "ready" || goals.goals.length > 0) ? (goals.openTotal ?? goals.goals.length) : undefined}>
       {body}
     </Section>
   );

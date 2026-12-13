@@ -26,4 +26,24 @@ export async function settleWithConcurrency<T, R>(
   return results;
 }
 
+/** 여러 묶음이 나눠 쓰는 동시 요청 상한 — 같은 관문을 지나는 일은 통틀어 `limit`개까지만 함께 돈다 */
+export type Gate = <R>(work: () => Promise<R>) => Promise<R>;
+
+export function createGate(limit = DEFAULT_CONCURRENCY): Gate {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  return async (work) => {
+    if (running >= limit) await new Promise<void>((resolve) => waiting.push(resolve));
+    else running += 1;
+    try {
+      return await work();
+    } finally {
+      // 기다리는 일이 있으면 자리를 그대로 넘긴다(수를 줄이지 않는다)
+      const next = waiting.shift();
+      if (next) next();
+      else running -= 1;
+    }
+  };
+}
+
 export const reasonText = (reason: unknown): string => (reason instanceof Error ? reason.message : String(reason));

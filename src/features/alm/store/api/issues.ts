@@ -1,7 +1,8 @@
 // alm-backend REST 어댑터 — issues (jiraApi.ts에서 분할, 동작 불변)
 import type { IssuePriority, IssueType, Issue } from "../types";
-import { DuplicateSubmitError, extractApiError, type IssueDto, mapIssue, toBackendId, toApiIssuePriority, toApiIssueType, toApiResolution } from "../mapping";
-import { type IssueSearchCriteria, type IssueSort, MAX_SEARCH_PAGE_SIZE, type IssueAggregateGroup, type IssueAggregate, queryToCriteria } from "../issueSearch";
+import { DuplicateSubmitError, errorStatus, extractApiError, type IssueDto, mapIssue, toBackendId, toApiIssuePriority, toApiIssueType, toApiResolution } from "../mapping";
+import { type IssueSearchCriteria, type IssueSort, type IssueWindow, collectIssueWindow, MAX_SEARCH_PAGE_SIZE, type IssueAggregateGroup, type IssueAggregate, queryToCriteria } from "../issueSearch";
+import { type Gate, settleWithConcurrency } from "../concurrency";
 import type { IssueQuery } from "../searchQuery";
 import { newMentionIds } from "../richText";
 import { searchParams, sharedGet, sharedApiFetch, json, issueDto } from "./http";
@@ -62,6 +63,7 @@ function criteriaParams(criteria: IssueSearchCriteria): Record<string, string | 
     labels: criteria.labels,
     componentIds: ids(criteria.componentIds),
     sprintId: one(criteria.sprintId),
+    noSprint: criteria.noSprint ? "true" : undefined,
     parentId: one(criteria.parentId),
     fixVersionId: one(criteria.fixVersionId),
     dueBefore: criteria.dueBefore,
@@ -90,6 +92,27 @@ export async function findIssues(
   });
   const dto = await sharedGet<IssuePageDto>(`/api/alm/issues/search?${query}`);
   return mapIssuePage(dto);
+}
+
+/** 조건에 맞는 이슈를 `limit`건까지 — 넘으면 `truncated`(화면이 잘렸다고 알린다) */
+export async function listIssueWindow(criteria: IssueSearchCriteria, limit: number, sort: IssueSort, gate?: Gate): Promise<IssueWindow> {
+  return collectIssueWindow((page, size) => findIssues(criteria, { page, size }, sort), limit, gate);
+}
+
+/**
+ * id로 여러 건 — 서버에 일괄 조회가 없어 한 건씩 동시에(상한 5) 읽는다. 삭제됐거나 볼 수 없는 이슈(404·403)는 빼고,
+ * 그 밖의 실패는 던진다. 리포트가 스프린트를 떠난 이슈를 찾을 때만 쓴다(호출자가 건수를 제한한다).
+ */
+export async function listIssuesByIds(ids: string[]): Promise<Issue[]> {
+  const results = await settleWithConcurrency(ids, (id) => issueDto(id));
+  const issues: Issue[] = [];
+  for (const result of results) {
+    if (result.status === "fulfilled") {
+      // 검색과 같이 보관된 이슈는 뺀다
+      if (!result.value.archivedAt) issues.push(mapIssue(result.value));
+    } else if (![403, 404].includes(errorStatus(result.reason) ?? 0)) throw result.reason;
+  }
+  return issues;
 }
 
 /** 한 축 집계 — 이슈 본문을 받지 않고 서버가 GROUP BY로 센다 */
@@ -133,7 +156,8 @@ export async function listIssuesPage(
 }
 
 /**
- * 전량이 필요한 화면(보드·백로그·리포트)용 — 서버 최대 페이지 크기로 끝까지 읽는다.
+ * 프로젝트 이슈 전량 — 서버 최대 페이지 크기로 끝까지, 한 쪽씩 읽는다. **화면에서 쓰지 않는다**(ALM-2: 5만 건이면
+ * 요청이 250번). 화면은 `findIssues`·`aggregateIssues`·`listIssueWindow`(상한 있음)를 쓴다 — listIssues.usage.test.ts가 지킨다.
  * 트리아지 대기열(V35)은 서버가 뺀다(`triage=false`) — 서버 `/projects/{id}/issues`(보드·백로그 목록)와 같은 의미이고,
  * 거른 뒤의 `total`이라 끝까지 읽기 판정이 정확하다(예전엔 여기서 거르느라 total과 받은 건수가 어긋났다).
  */

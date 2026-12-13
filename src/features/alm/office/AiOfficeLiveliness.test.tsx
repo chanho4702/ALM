@@ -310,7 +310,7 @@ describe("게시판 '지금 만드는 것'(P3e §3)", () => {
 
   it("목표를 못 불러오면 섹션 자리에 오류 + 다시 시도(나머지 섹션은 그대로)", async () => {
     const user = userEvent.setup();
-    const spy = vi.spyOn(store, "listIssues").mockRejectedValue(new Error("503"));
+    const spy = vi.spyOn(store, "findIssues").mockRejectedValue(new Error("503"));
     renderApp(OFFICE_PATH);
     const room = await stage();
     await user.click(within(room).getByRole("button", { name: /^게시판/ }));
@@ -325,11 +325,79 @@ describe("게시판 '지금 만드는 것'(P3e §3)", () => {
 
   it("에픽도 하위가 있는 최상위 이슈도 없으면 빈 문구", async () => {
     const user = userEvent.setup();
-    vi.spyOn(store, "listIssues").mockResolvedValue([]);
+    vi.spyOn(store, "findIssues").mockResolvedValue({ items: [], page: 0, size: 200, total: 0, truncated: false });
     renderApp(OFFICE_PATH);
     const room = await stage();
     await user.click(within(room).getByRole("button", { name: /^게시판/ }));
     const panel = await screen.findByRole("complementary", { name: "게시판" });
     expect(await within(panel).findByText("아직 목표(에픽)가 없습니다")).toBeInTheDocument();
+  });
+
+  it("이슈가 많은 프로젝트는 전량 대신 끝나지 않은 목표와 바로 아래 이슈 수를 읽고, 그렇게 셌다고 알린다", async () => {
+    const user = userEvent.setup();
+    const epic = await store.createIssue({ projectId: "p1", title: "결제 모듈 개편", type: "epic", status: "inprogress" });
+    const a = await store.createIssue({ projectId: "p1", title: "결제 API", parentId: epic.id, status: "done" });
+    const deep = await store.createIssue({ projectId: "p1", title: "결제 API 하위", parentId: a.id, status: "todo" });
+    await store.createIssue({ projectId: "p1", title: "검색 개선", type: "epic", status: "done" });
+    await mockOffice((base) => ({
+      ...base,
+      personas: base.personas.map((p) =>
+        p.id === "106" ? { ...p, currentRun: { ...p.currentRun!, issueKey: deep.key } } : p,
+      ),
+    }));
+    // 첫 탐색(200건)만 "5만 건"이라고 답해 큰 프로젝트로 만든다
+    const original = store.findIssues;
+    vi.spyOn(store, "findIssues").mockImplementation(async (criteria, page, sort) => {
+      const result = await original(criteria, page, sort);
+      return page.size === 200 ? { ...result, total: 50_000 } : result;
+    });
+    renderApp(OFFICE_PATH);
+    const room = await stage();
+    await user.click(within(room).getByRole("button", { name: /^게시판/ }));
+    const panel = await screen.findByRole("complementary", { name: "게시판" });
+    const pay = await within(panel).findByTestId(`office-goal-${epic.key}`);
+    expect(pay).toHaveTextContent("1/1 완료"); // 손자(결제 API 하위)는 세지 않는다
+    expect(within(pay).getByText("AI 1명 작업 중")).toBeInTheDocument(); // 손자를 맡은 AI도 목표에 붙는다
+    expect(within(panel).queryByText("검색 개선")).not.toBeInTheDocument();
+    expect(within(panel).getByText(/진행은 에픽 바로 아래 이슈만 센 값입니다/)).toBeInTheDocument();
+  });
+
+  /** 프로젝트를 "5만 건"으로, 에픽은 없는 것으로 만든다 */
+  const bigWithoutEpics = (recent?: number) => {
+    const original = store.findIssues;
+    vi.spyOn(store, "findIssues").mockImplementation(async (criteria, page, sort) => {
+      if (criteria.types) return { items: [], page: 0, size: page.size, total: 0, truncated: false };
+      const result = await original(criteria, page, sort);
+      return page.size === 200 ? { ...result, items: result.items.slice(0, recent), total: 50_000 } : result;
+    });
+  };
+  const openBoard = async () => {
+    renderApp(OFFICE_PATH);
+    const room = await stage();
+    await userEvent.setup().click(within(room).getByRole("button", { name: /^게시판/ }));
+    return { room, panel: await screen.findByRole("complementary", { name: "게시판" }) };
+  };
+
+  it("에픽을 안 쓰는 큰 프로젝트는 최근 이슈의 맨 위 상위 이슈를 목표로 보이고 범위를 알린다", async () => {
+    const top = await store.createIssue({ projectId: "p1", title: "결제 개편 스토리" });
+    const mid = await store.createIssue({ projectId: "p1", title: "중간 작업", parentId: top.id, status: "done" });
+    await store.createIssue({ projectId: "p1", title: "방금 바뀐 손자", parentId: mid.id });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const leaf = (await store.findIssues({ projectIds: ["p1"], text: "방금 바뀐 손자" }, { page: 0, size: 1 }, { field: "updated", dir: "desc" })).items[0];
+    await store.updateIssue(leaf.id, { title: "방금 바뀐 손자 이슈" }, leaf.version);
+    bigWithoutEpics(1); // 최근 이슈로는 손자만 보인다 — 상위는 따라 올라가 찾는다
+    const { room, panel } = await openBoard();
+    expect(await within(panel).findByTestId(`office-goal-${top.key}`)).toHaveTextContent("1/1 완료");
+    expect(within(panel).queryByTestId(`office-goal-${mid.key}`)).not.toBeInTheDocument();
+    expect(within(panel).getByText(/에픽이 없어, 최근에 바뀐 이슈의 상위 이슈 중/)).toBeInTheDocument();
+    expect(within(room).queryByRole("button", { name: /진행 중 목표/ })).not.toBeInTheDocument(); // 전체 수를 모른다
+  });
+
+  it("상위 이슈도 못 찾으면 목표가 없다고 하지 않고 요약하지 못했다고 한다", async () => {
+    await mockOffice((base) => ({ ...base, personas: base.personas.map((p) => ({ ...p, currentRun: null })) }));
+    bigWithoutEpics(0);
+    const { panel } = await openBoard();
+    expect(await within(panel).findByText(/목표를 요약하지 못했습니다/)).toBeInTheDocument();
+    expect(within(panel).queryByText(/목표\(에픽\)가 없습니다/)).not.toBeInTheDocument();
   });
 });

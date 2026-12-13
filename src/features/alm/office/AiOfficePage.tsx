@@ -51,6 +51,7 @@ import {
   type Tile,
 } from "./walkGrid";
 import {
+  digestGoals,
   epicGoals,
   finishedRuns,
   formatUsd,
@@ -142,7 +143,6 @@ function AiOffice({ projectId }: { projectId: string }) {
   const { canManage } = useAgentPermissions(projectId);
   const [conveneOpen, setConveneOpen] = useState(false);
   const [note, setNote] = useState("");
-  const goalsData = useEpicGoals(projectId, panel?.kind === "board");
   useEffect(() => {
     if (data.announcement) setNote(data.announcement);
   }, [data.announcement]);
@@ -185,13 +185,25 @@ function AiOffice({ projectId }: { projectId: string }) {
   const finished = useMemo(() => finishedRuns(office?.recentRuns ?? []), [office]);
   const activeMeeting = office?.activeMeeting ?? null;
   const seats = useMemo(() => meetingSeats(activeMeeting, personas), [activeMeeting, personas]);
+  const goalsData = useEpicGoals(
+    projectId,
+    panel?.kind === "board",
+    personas.flatMap((p) => (p.active && p.currentRun?.issueKey ? [p.currentRun.issueKey] : [])),
+  );
   const goals = useMemo(
-    () => (goalsData.loaded ? epicGoals(goalsData.issues, goalsData.types, goalsData.statuses, personas) : []),
-    [goalsData.loaded, goalsData.issues, goalsData.types, goalsData.statuses, personas],
+    () =>
+      !goalsData.loaded
+        ? []
+        : goalsData.digest
+          ? digestGoals(goalsData.digest, goalsData.statuses, personas)
+          : epicGoals(goalsData.issues, goalsData.types, goalsData.statuses, personas),
+    [goalsData.loaded, goalsData.issues, goalsData.digest, goalsData.types, goalsData.statuses, personas],
   );
   const goalsView: GoalsView = {
     status: goalsData.status,
     goals,
+    summary: goalsData.digest?.source ?? null,
+    openTotal: goalsData.digest?.openTotal ?? null,
     statuses: goalsData.statuses,
     types: goalsData.types,
     retry: goalsData.retry,
@@ -562,7 +574,13 @@ function AiOffice({ projectId }: { projectId: string }) {
             meetingOpen={panel?.kind === "meeting"}
             boardCount={finished.length}
             postCount={office?.boardPosts.length ?? 0}
-            goalCount={goalsData.loaded ? goals.filter((g) => g.kind !== "complete").length : null}
+            goalCount={
+              !goalsData.loaded
+                ? null
+                : goalsData.digest
+                  ? goalsData.digest.openTotal
+                  : goals.filter((g) => g.kind !== "complete").length
+            }
             todayReports={todayReportCount(office?.recentRuns ?? [])}
             onOpenBoard={openBoard}
             onOpenMeeting={openMeeting}

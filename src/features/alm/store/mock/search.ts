@@ -1,6 +1,7 @@
 // localStorage 목업 스토어 — search (jiraMock.ts에서 분할, 동작 불변)
 import type { Issue, StatusKind, JiraData } from "../types";
-import { type IssueSort, type IssueSearchCriteria, MAX_SEARCH_PAGE_SIZE, type IssueAggregateGroup, type IssueAggregate, compareLabels } from "../issueSearch";
+import { type IssueSort, type IssueSearchCriteria, type IssueWindow, collectIssueWindow, MAX_SEARCH_PAGE_SIZE, type IssueAggregateGroup, type IssueAggregate, compareLabels } from "../issueSearch";
+import type { Gate } from "../concurrency";
 import { htmlToText } from "../richText";
 import { listIssues } from "./issues";
 import { resolvedStatuses } from "./rules";
@@ -113,6 +114,7 @@ function matchesCriteria(
     return false;
   }
   if (criteria.sprintId && issue.sprintId !== criteria.sprintId) return false;
+  if (criteria.noSprint && issue.sprintId !== null) return false;
   if (criteria.parentId && issue.parentId !== criteria.parentId) return false;
   if (criteria.fixVersionId && issue.fixVersionId !== criteria.fixVersionId) return false;
   // 마감일 조건은 마감일 없는 이슈를 절대 잡지 않는다
@@ -163,6 +165,9 @@ function sortIssues(data: JiraData, issues: Issue[], sort: IssueSort, statusOf: 
   return [...issues].sort((a, b) => {
     let cmp = 0;
     switch (sort.field) {
+      case "rank":
+        cmp = (a.order - b.order) * dir;
+        break;
       case "created":
         cmp = plainCompare(a.createdAt, b.createdAt) * dir;
         break;
@@ -213,6 +218,17 @@ export async function findIssues(
     total: sorted.length,
     truncated: (page + 1) * size < sorted.length,
   };
+}
+
+/** 조건에 맞는 이슈를 `limit`건까지 — 넘으면 `truncated`(서버 어댑터와 같은 모음 규칙) */
+export async function listIssueWindow(criteria: IssueSearchCriteria, limit: number, sort: IssueSort, gate?: Gate): Promise<IssueWindow> {
+  return collectIssueWindow((page, size) => findIssues(criteria, { page, size }, sort), limit, gate);
+}
+
+/** id로 여러 건 — 없는 이슈는 뺀다(REST와 같다) */
+export async function listIssuesByIds(ids: string[]): Promise<Issue[]> {
+  const wanted = new Set(ids);
+  return clone(load().issues.filter((issue) => wanted.has(issue.id)));
 }
 
 /** 한 축 집계 — 나온 값만, 건수 내림차순·키 오름차순(서버와 같다) */

@@ -2940,6 +2940,17 @@ body {
   font-size: var(--chanho-font-size-100);
 }
 
+/* 상한까지만 받은 패널 — 전체 중 몇 개를 보이는지와 더 보기 */
+.sprint-panel-more {
+  display: flex;
+  align-items: center;
+  gap: var(--chanho-space-100);
+  margin: 0;
+  padding: var(--chanho-space-100);
+  color: var(--chanho-color-text-subtle);
+  font-size: var(--chanho-font-size-100);
+}
+
 /* 플랫 리스트 행 — 카드 테두리를 걷어내고 행 사이 실선 하나로 (지라 백로그) */
 .backlog-row {
   display: flex;
@@ -4006,14 +4017,14 @@ body {
 
 .dash-dist-row {
   display: grid;
-  grid-template-columns: minmax(72px, 104px) minmax(0, 1fr) 44px;
+  grid-template-columns: minmax(72px, 104px) minmax(0, 1fr) 56px;
   align-items: center;
   gap: var(--chanho-space-150);
   font-size: var(--chanho-font-size-100);
 }
 
 .dash-dist-row.has-lead {
-  grid-template-columns: 24px minmax(64px, 96px) minmax(0, 1fr) 44px;
+  grid-template-columns: 24px minmax(64px, 96px) minmax(0, 1fr) 56px;
 }
 
 .dash-dist-name {
@@ -4038,6 +4049,7 @@ body {
 }
 
 .dash-dist-count {
+  white-space: nowrap;
   text-align: right;
   font-size: var(--chanho-font-size-75);
   color: var(--chanho-color-text-subtle);

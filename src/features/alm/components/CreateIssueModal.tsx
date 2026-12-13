@@ -24,7 +24,6 @@ import {
   createIssue,
   getCurrentUser,
   listComponents,
-  listIssues,
   listSprints,
   listUsers,
   listVersions,
@@ -37,6 +36,7 @@ import { IssueTypeGlyph } from "./IssueTypeGlyph";
 import { PriorityGlyph } from "./PriorityGlyph";
 import { isEmptyHtml } from "../store/richText";
 import { usePriorities } from "./usePriorities";
+import { useIssueCandidates, type CandidatePool } from "./useIssueCandidates";
 import { useIssueTypes } from "./useIssueTypes";
 import { useLinkTypes } from "./useLinkTypes";
 import { LINK_KIND_DEFAULT, linkKindOptions, parseLinkKind, type LinkKind } from "./linkKinds";
@@ -51,6 +51,45 @@ const NO_VERSION = "__no_version__";
 interface LinkDraft {
   kind: LinkKind;
   targetId: string;
+  /** 표시용 — 후보 목록은 검색할 때마다 바뀌므로 고른 순간의 키를 들고 있는다 */
+  targetKey: string;
+}
+
+/** 후보 선택 칸의 선택지 — 고른 이슈와 방금 만든 이슈는 지금 검색 결과에 없어도 남긴다 */
+function candidateOptions(pool: CandidatePool, keep: (Issue | null)[]) {
+  const byId = new Map<string, Issue>();
+  for (const issue of [...keep, ...pool.items]) if (issue) byId.set(issue.id, issue);
+  return [...byId.values()];
+}
+
+/** 후보가 한 쪽을 넘을 때만 나오는 서버 검색 칸 — 프로젝트 이슈를 전부 받지 않고 찾는다(이슈 상세와 같은 방식) */
+function CandidateSearch({ label, pool, query, onQuery }: {
+  label: string;
+  pool: CandidatePool;
+  query: string;
+  onQuery: (query: string) => void;
+}) {
+  if (!pool.failed && pool.total <= pool.items.length && query === "") return null;
+  return (
+    <>
+      <TextField
+        type="search"
+        label={label}
+        placeholder="키·제목으로 찾기"
+        value={query}
+        onChange={(event) => onQuery(event.target.value)}
+        // 폼 안이라 Enter가 이슈 만들기로 새지 않게 한다
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.preventDefault();
+        }}
+      />
+      {pool.failed ? (
+        <p className="settings-help" role="alert">
+          이슈 후보를 불러오지 못했습니다. 검색어를 바꾸면 다시 찾습니다.
+        </p>
+      ) : null}
+    </>
+  );
 }
 
 export interface CreateIssueModalProps {
@@ -94,7 +133,14 @@ export function CreateIssueModal({
   const [labelsText, setLabelsText] = useState("");
   const [components, setComponents] = useState<Component[]>([]);
   const [componentIds, setComponentIds] = useState<string[]>([]);
-  const [projectIssues, setProjectIssues] = useState<Issue[]>([]);
+  /** 상위 항목·연결 후보의 서버 검색어 */
+  const [parentQuery, setParentQuery] = useState("");
+  const [linkQuery, setLinkQuery] = useState("");
+  /** 고른 상위 항목·연결 대상 — 검색어를 바꿔 후보에서 빠져도 선택은 남는다 */
+  const [parentIssue, setParentIssue] = useState<Issue | null>(null);
+  const [linkTarget, setLinkTarget] = useState<Issue | null>(null);
+  /** "계속 만들기"로 방금 만든 이슈 — 바로 상위 항목·연결 대상으로 고를 수 있게 후보에 더한다 */
+  const [createdIssues, setCreatedIssues] = useState<Issue[]>([]);
   const [parentId, setParentId] = useState(NO_PARENT);
   const [sprints, setSprints] = useState<Sprint[]>([]);
   const [sprintId, setSprintId] = useState(BACKLOG);
@@ -191,7 +237,7 @@ export function CreateIssueModal({
     }, 0);
   };
 
-  // 프로젝트가 바뀌면 그 프로젝트의 컴포넌트·이슈(상위 항목/연결 후보)·스프린트를 읽는다
+  // 프로젝트가 바뀌면 그 프로젝트의 컴포넌트·스프린트·버전을 읽는다(상위 항목·연결 후보는 useIssueCandidates)
   useEffect(() => {
     if (!projectId) return;
     let cancelled = false;
@@ -201,13 +247,6 @@ export function CreateIssueModal({
       })
       .catch(() => {
         if (!cancelled) setComponents([]);
-      });
-    void listIssues(projectId)
-      .then((list) => {
-        if (!cancelled) setProjectIssues(list);
-      })
-      .catch(() => {
-        if (!cancelled) setProjectIssues([]);
       });
     void listSprints(projectId)
       .then((list) => {
@@ -233,6 +272,9 @@ export function CreateIssueModal({
     setStoryPoints("");
     setLinkDrafts([]);
     setLinkTargetId(NO_PARENT);
+    setParentQuery("");
+    setLinkQuery("");
+    setCreatedIssues([]);
     return () => {
       cancelled = true;
     };
@@ -275,6 +317,10 @@ export function CreateIssueModal({
   const fieldLabel = (id: IssueFieldId, text: string) => withRequiredMark(text, required(id));
   /** 하위 작업은 상위 항목이 있어야 만들 수 있다 — 필드를 숨겨도 그때는 그린다(막다른 폼 방지) */
   const showParent = show("parent") || parentRequired;
+  const parentPool = useIssueCandidates(projectId || undefined, parentQuery, open && showParent, true);
+  const linkPool = useIssueCandidates(projectId || undefined, linkQuery, open && show("links"), true);
+  const parentCandidates = candidateOptions(parentPool, [parentId === NO_PARENT ? null : parentIssue, ...createdIssues]);
+  const linkCandidates = candidateOptions(linkPool, [linkTargetId === NO_PARENT ? null : linkTarget, ...createdIssues]);
   const parsedLabels = labelsText
     .split(",")
     .map((l) => l.trim())
@@ -311,7 +357,10 @@ export function CreateIssueModal({
     setDescription("");
     setLinkDrafts([]);
     setLinkTargetId(NO_PARENT);
+    setLinkQuery("");
     if (keepContext) return;
+    setParentQuery("");
+    setCreatedIssues([]);
     setType("task");
     setPriority("medium");
     setAssigneeId(UNASSIGNED);
@@ -332,7 +381,7 @@ export function CreateIssueModal({
     setLinkDrafts((prev) =>
       prev.some((d) => d.kind === linkKind && d.targetId === linkTargetId)
         ? prev
-        : [...prev, { kind: linkKind, targetId: linkTargetId }],
+        : [...prev, { kind: linkKind, targetId: linkTargetId, targetKey: linkTarget?.key ?? linkTargetId }],
     );
     setLinkTargetId(NO_PARENT);
   };
@@ -375,7 +424,7 @@ export function CreateIssueModal({
               type: linkType,
             });
           } catch {
-            failed.push(projectIssues.find((i) => i.id === draft.targetId)?.key ?? draft.targetId);
+            failed.push(draft.targetKey);
           }
         }
         toast({
@@ -390,7 +439,7 @@ export function CreateIssueModal({
         if (createAnother) {
           reset(true);
           // 재응답(200 Replayed)은 같은 이슈 — id로 확인해 한 번만 넣는다
-          setProjectIssues((prev) => (prev.some((i) => i.id === issue.id) ? prev : [...prev, issue]));
+          setCreatedIssues((prev) => (prev.some((i) => i.id === issue.id) ? prev : [issue, ...prev]));
           setTimeout(() => {
             pauseDraft.current = false;
           }, 0);
@@ -416,8 +465,7 @@ export function CreateIssueModal({
     const { type: linkType, inbound } = parseLinkKind(draft.kind);
     const def = linkTypes.find((t) => t.id === linkType);
     const verb = def ? (inbound ? def.inward : def.outward) : linkType;
-    const target = projectIssues.find((i) => i.id === draft.targetId);
-    return `${verb} ${target?.key ?? draft.targetId}`;
+    return `${verb} ${draft.targetKey}`;
   };
 
   return (
@@ -596,9 +644,13 @@ export function CreateIssueModal({
             searchable
             className="visually-hidden-label"
             value={parentId}
-            options={[{ value: NO_PARENT, label: "없음" }, ...projectIssues.map(issueOption)]}
-            onValueChange={setParentId}
+            options={[{ value: NO_PARENT, label: "없음" }, ...parentCandidates.map(issueOption)]}
+            onValueChange={(id) => {
+              setParentId(id);
+              setParentIssue(parentCandidates.find((i) => i.id === id) ?? null);
+            }}
           />
+          <CandidateSearch label="상위 항목 검색" pool={parentPool} query={parentQuery} onQuery={setParentQuery} />
         </div>
         ) : null}
         <div className="create-issue-grid">
@@ -704,13 +756,18 @@ export function CreateIssueModal({
             <Select
               label="대상 이슈"
               value={linkTargetId}
-              options={[{ value: NO_PARENT, label: "선택하세요" }, ...projectIssues.map(issueOption)]}
-              onValueChange={setLinkTargetId}
+              options={[{ value: NO_PARENT, label: "선택하세요" }, ...linkCandidates.map(issueOption)]}
+              searchable
+              onValueChange={(id) => {
+                setLinkTargetId(id);
+                setLinkTarget(linkCandidates.find((i) => i.id === id) ?? null);
+              }}
             />
             <Button type="button" size="small" variant="subtle" disabled={linkTargetId === NO_PARENT} onClick={addLinkDraft}>
               추가
             </Button>
           </div>
+          <CandidateSearch label="대상 이슈 검색" pool={linkPool} query={linkQuery} onQuery={setLinkQuery} />
           {linkDrafts.length > 0 ? (
             <ul className="create-issue-link-list" aria-label="추가할 연결">
               {linkDrafts.map((draft) => (

@@ -1,7 +1,13 @@
 // localStorage 목업 스토어 — boards (jiraMock.ts에서 분할, 동작 불변)
 import type { Board, BoardColumn, BoardType, Issue, JiraData, ResolvedBoardColumn } from "../types";
 import { clone, load, defaultBoard, persist, nextId } from "./db";
-import { resolvedStatuses } from "./rules";
+import type { BoardIssueWindow } from "../issueSearch";
+import { resolvedStatuses, statusKindOf } from "./rules";
+
+/** 서버 상한과 같다 — 보드 한 장에 주는 카드 수 */
+const BOARD_ISSUE_LIMIT = 2000;
+/** 칸반에서 완료 이슈를 보여 주는 기간(일) */
+const KANBAN_DONE_DAYS = 14;
 
 /**
  * 읽을 때의 열 해석 — 서버 `BoardService.response`와 같은 규칙(C4).
@@ -170,8 +176,9 @@ export async function deleteBoard(id: string): Promise<void> {
 /**
  * 보드에 보이는 이슈 — scrum: 활성 스프린트(없으면 빈 배열), kanban: 프로젝트 전체.
  * 공통으로 보드 저장 필터를 적용한다. 퀵 필터는 화면 몫이다.
+ * 서버와 같이 칸반은 완료된 지 14일 넘은 이슈를 빼고(`KANBAN_DONE_DAYS`), 보드당 2000장까지만 준다(`total`은 자르기 전 건수).
  */
-export async function listBoardIssues(boardId: string): Promise<Issue[]> {
+export async function listBoardIssueWindow(boardId: string): Promise<BoardIssueWindow> {
   const data = load();
   const board = data.boards.find((b) => b.id === boardId);
   if (!board) throw new Error("보드를 찾을 수 없습니다");
@@ -179,8 +186,14 @@ export async function listBoardIssues(boardId: string): Promise<Issue[]> {
   let issues = data.issues.filter((i) => i.projectId === board.projectId && !i.triageState);
   if (board.type === "scrum") {
     const active = data.sprints.find((s) => s.projectId === board.projectId && s.state === "active");
-    if (!active) return [];
+    if (!active) return { items: [], total: 0 };
     issues = issues.filter((i) => i.sprintId === active.id);
+  } else {
+    const oldest = Date.now() - KANBAN_DONE_DAYS * 24 * 60 * 60 * 1000;
+    issues = issues.filter(
+      (i) =>
+        statusKindOf(data, i.projectId, i.status) !== "complete" || Date.parse(i.resolvedAt ?? i.updatedAt) >= oldest,
+    );
   }
   const { assigneeIds, types, labels } = board.filter;
   if (assigneeIds.length > 0) {
@@ -196,5 +209,10 @@ export async function listBoardIssues(boardId: string): Promise<Issue[]> {
     const placed = new Set(layout.resolvedColumns.flatMap((c) => c.statuses));
     issues = issues.filter((i) => placed.has(i.status));
   }
-  return clone([...issues].sort((a, b) => a.order - b.order || a.key.localeCompare(b.key)));
+  const sorted = [...issues].sort((a, b) => a.order - b.order || a.key.localeCompare(b.key));
+  return { items: clone(sorted.slice(0, BOARD_ISSUE_LIMIT)), total: sorted.length };
+}
+
+export async function listBoardIssues(boardId: string): Promise<Issue[]> {
+  return (await listBoardIssueWindow(boardId)).items;
 }

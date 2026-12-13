@@ -5,7 +5,7 @@ import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Badge, Button, Dropdown, Lozenge } from "@chanho/react";
-import type { Issue, Sprint, User, WorkflowStatus } from "../store/types";
+import type { EstimationGroup, Issue, Sprint, User, WorkflowStatus } from "../store/types";
 import { IssueTypeGlyph } from "./IssueTypeGlyph";
 import { PriorityGlyph } from "./PriorityGlyph";
 import { StatusGlyph } from "./StatusGlyph";
@@ -209,6 +209,12 @@ export interface SprintPanelProps {
   sprint: Sprint;
   /** 이 스프린트의 이슈 (order 오름차순) */
   issues: Issue[];
+  /** 서버에 더 있지만 받지 않은 이슈 수(상한). 0이면 다 받았다 */
+  hiddenCount?: number;
+  /** 서버가 센 추정 합계 — 덜 받았을 때만 쓴다 */
+  estimates?: EstimationGroup;
+  /** 덜 받았을 때 나머지를 볼 곳(이슈 목록) 링크 */
+  moreLink?: ReactNode;
   /** userId → 사용자 (아바타·프로필 사진용) */
   usersById: Record<string, User>;
   /** 프로젝트의 해석된 워크플로 상태 */
@@ -227,10 +233,31 @@ export interface SprintPanelProps {
   selectedIds?: ReadonlySet<string>;
 }
 
+/** 덜 받은 패널의 합계 — 받은 이슈로 더하면 틀리므로 서버가 센 값만 쓴다. 못 읽었으면 내지 않는다 */
+export function ServerEstimateSummary({ group, openOnly = false }: { group?: EstimationGroup; openOnly?: boolean }) {
+  if (!group) return null;
+  const round = (value: number) => Math.round(value * 10) / 10;
+  const points = round(group.storyPoints - (openOnly ? group.completedStoryPoints : 0));
+  const hours = round(group.estimateHours - (openOnly ? group.completedEstimateHours : 0));
+  return (
+    <>
+      {group.unestimatedCount < group.issueCount ? (
+        <span className="sprint-panel-estimate" aria-label={`스토리 포인트 합계 ${points}`}>
+          {`포인트 ${points}`}
+        </span>
+      ) : null}
+      <span className="sprint-panel-estimate">예상 {hours}h</span>
+    </>
+  );
+}
+
 /** planned/active 스프린트 패널 — planned엔 시작 Button, active엔 완료 Button (스펙 §4) */
 export function SprintPanel({
   sprint,
   issues,
+  hiddenCount = 0,
+  estimates,
+  moreLink,
   usersById,
   statuses,
   moveTargets,
@@ -250,8 +277,8 @@ export function SprintPanel({
       <header className="sprint-panel-header">
         <h3>{sprint.name}</h3>
         {period ? <span className="sprint-panel-period">{period}</span> : null}
-        <Badge appearance={sprint.state === "active" ? "brand" : "neutral"}>{issues.length}</Badge>
-        <PanelEstimateSummary issues={issues} />
+        <Badge appearance={sprint.state === "active" ? "brand" : "neutral"}>{issues.length + hiddenCount}</Badge>
+        {hiddenCount > 0 ? <ServerEstimateSummary group={estimates} /> : <PanelEstimateSummary issues={issues} />}
         {/* 액션 둘을 한 그룹으로 — 머리글 메타와 버튼 사이가 벌어지지 않게 (지라 백로그) */}
         <div className="sprint-panel-actions">
           <Button
@@ -308,8 +335,13 @@ export function SprintPanel({
             selected={selectedIds?.has(issue.id) ?? false}
           />
         ))}
-        {issues.length === 0 ? <p className="sprint-panel-empty">이슈가 없습니다</p> : null}
+        {issues.length + hiddenCount === 0 ? <p className="sprint-panel-empty">이슈가 없습니다</p> : null}
       </BacklogDropZone>
+      {hiddenCount > 0 ? (
+        <p className="sprint-panel-more" role="status">
+          {`전체 ${(issues.length + hiddenCount).toLocaleString()}개 중 ${issues.length.toLocaleString()}개 표시`} {moreLink}
+        </p>
+      ) : null}
       {onCreateIssue && sprint.state !== "done" ? (
         <InlineIssueCreate where={sprint.name} onCreate={(title, idempotencyKey) => onCreateIssue(sprint, title, idempotencyKey)} />
       ) : null}

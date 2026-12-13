@@ -97,7 +97,7 @@ describe("실시간 동기화 — 보드", () => {
       eventId: null,
     });
     await waitFor(() => expect(screen.queryByText("ALM-2")).not.toBeInTheDocument());
-    const boardIssues = vi.spyOn(store, "listBoardIssues");
+    const boardIssues = vi.spyOn(store, "listBoardIssueWindow");
     __emitProjectStreamEvent!({ kind: "reset", projectId: "p1", reason: "gap", eventId: null });
     await waitFor(() => expect(boardIssues).toHaveBeenCalled());
   });

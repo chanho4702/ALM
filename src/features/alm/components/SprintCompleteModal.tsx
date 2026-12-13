@@ -11,11 +11,16 @@ const BACKLOG = "backlog";
 const NEXT = "next";
 const SPRINT_PREFIX = "sprint:";
 
+/** 미완료 이슈 미리보기 수 — 나머지는 "외 n건" */
+export const UNFINISHED_PREVIEW = 5;
+
 export interface SprintCompleteModalProps {
   /** null이면 닫힘 */
   sprint: Sprint | null;
-  /** 완료 대상 스프린트의 미완료 이슈 (카테고리 done 제외) */
+  /** 완료 대상 스프린트의 미완료 이슈 앞부분 (카테고리 done 제외) */
   unfinished: Issue[];
+  /** 미완료 전체 건수 — 서버가 센 값 */
+  unfinishedTotal: number;
   /** 이관 후보 — 계획·진행 중인 다른 스프린트 */
   targets: Sprint[];
   statuses: WorkflowStatus[];
@@ -31,6 +36,7 @@ export interface SprintCompleteModalProps {
 export function SprintCompleteModal({
   sprint,
   unfinished,
+  unfinishedTotal,
   targets,
   statuses,
   onClose,
@@ -76,10 +82,10 @@ export function SprintCompleteModal({
       }}
     >
       <div className="sprint-complete">
-        <p className="sprint-complete-count">{`미완료 이슈 ${unfinished.length}건`}</p>
-        {unfinished.length > 0 ? (
+        <p className="sprint-complete-count">{`미완료 이슈 ${unfinishedTotal}건`}</p>
+        {unfinishedTotal > 0 ? (
           <ul className="sprint-complete-list">
-            {unfinished.slice(0, 5).map((issue) => (
+            {unfinished.slice(0, UNFINISHED_PREVIEW).map((issue) => (
               <li key={issue.id}>
                 <span className="dash-issue-key">{issue.key}</span>
                 <span className="dash-issue-title">{issue.title}</span>
@@ -90,8 +96,8 @@ export function SprintCompleteModal({
                 </ValueWithIcon>
               </li>
             ))}
-            {unfinished.length > 5 ? (
-              <li className="sprint-complete-more">{`외 ${unfinished.length - 5}건`}</li>
+            {unfinishedTotal > UNFINISHED_PREVIEW ? (
+              <li className="sprint-complete-more">{`외 ${unfinishedTotal - UNFINISHED_PREVIEW}건`}</li>
             ) : null}
           </ul>
         ) : (

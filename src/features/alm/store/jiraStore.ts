@@ -20,6 +20,7 @@ export type {
   IssueSearchCriteria,
   IssueSort,
   IssueSortField,
+  IssueWindow,
 } from "./issueSearch";
 export type { ProjectPatch,
   ProjectMemberView,
@@ -95,11 +96,15 @@ export const startSprint = impl.startSprint;
 export const completeSprint = impl.completeSprint;
 /** 예정 스프린트 삭제(F-10) — 관리자만, 이슈는 백로그 맨 위로 */
 export const deleteSprint = impl.deleteSprint;
+/** 프로젝트 이슈 전량 — 화면에서 쓰지 않는다(스토어 테스트·도구용). 화면은 findIssues·aggregateIssues·listIssueWindow */
 export const listIssues = impl.listIssues;
 /** 교차 프로젝트 검색(스마트/기본 쿼리) — 서버 페이징, total은 조건 전체 건수 */
 export const queryIssuesPage = impl.queryIssuesPage;
 /** 서버 검색·집계·라벨 계약(issueSearch.ts) — 홈·대시보드·목록이 이슈 전량을 읽지 않게 한다 */
 export const findIssues = impl.findIssues;
+/** 조건에 맞는 이슈를 상한까지 — 넘으면 truncated. 화면은 잘렸다고 알린다 */
+export const listIssueWindow = impl.listIssueWindow;
+export const listIssuesByIds = impl.listIssuesByIds;
 export const aggregateIssues = impl.aggregateIssues;
 export const listProjectLabels = impl.listProjectLabels;
 export const searchIssues = impl.searchIssues;
@@ -125,6 +130,7 @@ export const listWebLinks = impl.listWebLinks;
 export const addWebLink = impl.addWebLink;
 export const removeWebLink = impl.removeWebLink;
 export const listIssueLinks = impl.listIssueLinks;
+export const listProjectLinks = impl.listProjectLinks;
 export const rankIssue = impl.rankIssue;
 export const importIssues = impl.importIssues;
 export const listAuditLog = impl.listAuditLog;
@@ -233,6 +239,8 @@ export const createBoard = impl.createBoard;
 export const updateBoard = impl.updateBoard;
 export const deleteBoard = impl.deleteBoard;
 export const listBoardIssues = impl.listBoardIssues;
+/** 보드 카드 + 상한 전 건수(옛 서버면 null) */
+export const listBoardIssueWindow = impl.listBoardIssueWindow;
 export const listNotifications = impl.listNotifications;
 export const markNotificationRead = impl.markNotificationRead;
 export const markAllNotificationsRead = impl.markAllNotificationsRead;

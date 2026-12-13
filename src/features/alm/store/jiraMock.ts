@@ -92,6 +92,7 @@ export {
   CLONE_TITLE_PREFIX,
   removeIssueLink,
   listIssueLinks,
+  listProjectLinks,
   rankIssue,
 } from "./mock/relations";
 export type {
@@ -168,6 +169,8 @@ export {
 export {
   listIssuesPage,
   findIssues,
+  listIssueWindow,
+  listIssuesByIds,
   aggregateIssues,
   listProjectLabels,
 } from "./mock/search";
@@ -265,6 +268,7 @@ export {
   updateBoard,
   deleteBoard,
   listBoardIssues,
+  listBoardIssueWindow,
 } from "./mock/boards";
 export {
   listNotifications,

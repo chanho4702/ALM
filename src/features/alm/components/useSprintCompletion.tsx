@@ -1,8 +1,10 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Banner, useToast } from "@chanho/react";
-import type { CompleteSprintOptions, Sprint, SprintCompletion } from "../store/types";
-import { completeSprint, listSprints } from "../store/jiraStore";
+import type { CompleteSprintOptions, Issue, Sprint, SprintCompletion } from "../store/types";
+import { completeSprint, findIssues, listSprints } from "../store/jiraStore";
+import { RANK_SORT } from "../store/issueSearch";
+import { UNFINISHED_PREVIEW } from "./SprintCompleteModal";
 import "./inlineCreate.css";
 
 /** 완료 결과 문장 — "미완료 3건을 Sprint 4(으)로 이월했습니다 · 새 스프린트 Sprint 4를 자동으로 만들었습니다" */
@@ -26,18 +28,51 @@ export interface UseSprintCompletionOptions {
   onShowSprint: (sprintId: string) => void;
 }
 
+/** 완료 확인 중인 스프린트 — 미완료 이슈는 앞의 몇 건만 받고 건수는 서버가 센다 */
+export interface PendingCompletion {
+  sprint: Sprint;
+  unfinished: Issue[];
+  unfinishedTotal: number;
+}
+
 /**
  * 스프린트 완료 공용 흐름(백로그·보드) — 완료 요청 → 결과 토스트(n건 이월) → 결과 배너(새 스프린트 링크).
  * DS 토스트에 동작 버튼이 없어(ToastOptions = title·description·appearance) "새 스프린트 보기"는 화면 위 배너가 맡는다.
  */
 export function useSprintCompletion({ projectId, reload, onShowSprint }: UseSprintCompletionOptions): {
+  /** 완료 확인 창을 연다 — 화면에 받은 이슈가 아니라 **스프린트 전체**의 미완료를 서버에 묻는다(보드 필터·상한과 무관) */
+  request: (sprint: Sprint) => Promise<void>;
+  /** 확인 창에 넘길 값. null이면 닫힘 */
+  pending: PendingCompletion | null;
+  cancel: () => void;
   complete: (sprint: Sprint, options: CompleteSprintOptions) => Promise<void>;
   notice: ReactNode;
 } {
   const toast = useToast();
   const [result, setResult] = useState<{ text: string; nextSprintId: string | null; created: boolean } | null>(null);
 
+  const [pending, setPending] = useState<PendingCompletion | null>(null);
+
+  const request = async (sprint: Sprint) => {
+    try {
+      const page = await findIssues(
+        { projectIds: [sprint.projectId], sprintId: sprint.id, openOnly: true, triage: false },
+        { page: 0, size: UNFINISHED_PREVIEW },
+        RANK_SORT,
+      );
+      setPending({ sprint, unfinished: page.items, unfinishedTotal: page.total });
+    } catch (error) {
+      // 몇 건이 옮겨질지 모르는 채로 완료하게 두지 않는다
+      toast({
+        title: "미완료 이슈를 불러오지 못했습니다",
+        description: error instanceof Error ? error.message : String(error),
+        appearance: "danger",
+      });
+    }
+  };
+
   const complete = async (sprint: Sprint, options: CompleteSprintOptions) => {
+    setPending(null);
     try {
       const completion = await completeSprint(sprint.id, options);
       const sprints = projectId ? await listSprints(projectId).catch(() => []) : [];
@@ -80,5 +115,5 @@ export function useSprintCompletion({ projectId, reload, onShowSprint }: UseSpri
     </Banner>
   ) : null;
 
-  return { complete, notice };
+  return { request, pending, cancel: () => setPending(null), complete, notice };
 }

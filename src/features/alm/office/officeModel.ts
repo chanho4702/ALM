@@ -580,11 +580,44 @@ export function epicGoals(
       workers: working.filter((p) => keys.has(p.currentRun!.issueKey!)),
     };
   });
-  return goals.sort(
+  return sortGoals(goals);
+}
+
+const sortGoals = (goals: EpicGoal[]) =>
+  goals.sort(
     (a, b) =>
       KIND_RANK[a.kind] - KIND_RANK[b.kind] ||
       b.workers.length - a.workers.length ||
       keyNumber(a.issue.key) - keyNumber(b.issue.key),
+  );
+
+/** 큰 프로젝트의 목표 원자료 — 이슈 전량 대신 끝나지 않은 에픽 몇 개와 서버가 센 바로 아래 이슈 수 */
+export interface EpicDigest {
+  /** epic — 에픽을 조건으로 찾았다. parent — 에픽이 없는 프로젝트라 최근에 바뀐 이슈의 맨 위 상위 이슈를 목표로 삼았다 */
+  source: "epic" | "parent";
+  epics: { issue: Issue; done: number; total: number }[];
+  /** 끝나지 않은 에픽 전체 수. 상위 이슈로 대신했으면 전체 수를 모른다(null) */
+  openTotal: number | null;
+  /** AI가 맡은 이슈 키 → 그 이슈와 조상들의 id */
+  chains: Record<string, string[]>;
+}
+
+/** `epicGoals`와 같은 모양·정렬 — 진행은 자손 전체가 아니라 바로 아래 이슈만 센 값이다(화면이 알린다) */
+export function digestGoals(
+  digest: EpicDigest,
+  statuses: readonly WorkflowStatus[] | undefined,
+  personas: readonly AgentOfficePersona[],
+): EpicGoal[] {
+  const statusList = statuses ? [...statuses] : undefined;
+  const working = personas.filter((p) => p.active && p.currentRun?.issueKey);
+  return sortGoals(
+    digest.epics.map(({ issue, done, total }) => ({
+      issue,
+      kind: statusKind(statusList, issue.status),
+      done,
+      total,
+      workers: working.filter((p) => digest.chains[p.currentRun!.issueKey!]?.includes(issue.id)),
+    })),
   );
 }
 

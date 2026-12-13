@@ -1,7 +1,7 @@
 // localStorage 목업 스토어 — relations (jiraMock.ts에서 분할, 동작 불변)
 import type { Issue, IssueLinkType, IssueLink, WebLink, WebLinkAdded, WebLinkInput, WebLinkKind } from "../types";
 import { CURRENT_USER_ID } from "../../../../mock/users";
-import { MAX_SEARCH_PAGE_SIZE } from "../issueSearch";
+import { MAX_SEARCH_PAGE_SIZE, PROJECT_LINK_LIMIT, type ProjectLinkWindow } from "../issueSearch";
 import { load, clone, nextId, persist } from "./db";
 import { assertIssueVersion, createIssue } from "./issues";
 import { assertParentAllowed, linkTypeDefOf, isSymmetric, recordChanges } from "./rules";
@@ -150,6 +150,18 @@ export async function listIssueLinks(issueId: string): Promise<IssueLinkView[]> 
     views.push({ link: clone(link), other: clone(other), direction, restricted: false });
   }
   return views;
+}
+
+/** 프로젝트에 걸린 링크를 한 번에 — 한쪽이라도 보관된 이슈면 빠지고, id 순으로 상한까지만 준다(서버와 같은 규칙) */
+export async function listProjectLinks(projectId: string): Promise<ProjectLinkWindow> {
+  const data = load();
+  const projectOf = new Map(data.issues.map((issue) => [issue.id, issue.projectId]));
+  const items = data.links.filter(({ sourceId, targetId }) => {
+    if (!projectOf.has(sourceId) || !projectOf.has(targetId)) return false;
+    return projectOf.get(sourceId) === projectId || projectOf.get(targetId) === projectId;
+  });
+  items.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+  return { items: items.slice(0, PROJECT_LINK_LIMIT).map(clone), total: items.length };
 }
 
 /**

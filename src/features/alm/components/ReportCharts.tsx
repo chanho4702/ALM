@@ -233,7 +233,10 @@ export function ControlChartCard({
   const colors = useChartColors();
   return (
     <Card padding="md" title="컨트롤 차트" role="region" aria-label="컨트롤 차트">
-      {chart.points.length === 0 ? (
+      {chart.unknownCount > 0 ? (
+        <p className="dash-sprint-meta" role="note">{`오래된 변경 이력이 잘려 언제 시작했는지 모르는 완료 이슈 ${chart.unknownCount.toLocaleString()}건은 차트와 평균에서 뺐습니다.`}</p>
+      ) : null}
+      {chart.points.length === 0 && chart.unknownCount > 0 ? null : chart.points.length === 0 ? (
         <p className="dash-empty">최근 30일에 완료된 이슈가 없습니다. 완료가 쌓이면 사이클 타임이 점으로 찍힙니다.</p>
       ) : (
         <>

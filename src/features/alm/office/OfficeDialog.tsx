@@ -29,9 +29,8 @@ import {
   addComment,
   createAgentRun,
   getIssueByKey,
-  listIssues,
+  findIssues,
   listProjectStatuses,
-  searchIssues,
   sendPersonaChat,
   sendRunDirective,
 } from "../store/jiraStore";
@@ -39,7 +38,7 @@ import { errorStatus } from "../store/mapping";
 import { AgentDirectiveDeliveryLozenge, AgentRoleGlyph, AgentRunTypeGlyph, AgentStatusLozenge } from "../components/AgentGlyphs";
 import { IssueTypeGlyph } from "../components/IssueTypeGlyph";
 import { StatusGlyph } from "../components/StatusGlyph";
-import { statusKind, statusName } from "../components/labels";
+import { statusName } from "../components/labels";
 import { PixelSprite } from "./PixelSprite";
 import { personaLook } from "./avatarConfig";
 import { PixelChoiceMenu, type ChoiceItem, type PixelChoiceMenuHandle } from "./PixelChoiceMenu";
@@ -128,6 +127,8 @@ const STATUS_WAIT_MS = 10_000;
 /** 로그 로드를 인사 전에 기다리는 한도 */
 const GREETING_WAIT_MS = 1000;
 const SEARCH_DEBOUNCE_MS = 250;
+/** 이슈 고르기 목록에 보이는 수 */
+const ISSUE_PICK_COUNT = 5;
 const INSTRUCTION_MAX = 4000;
 
 export type DialogCloseResult =
@@ -1315,16 +1316,19 @@ function AssignPickForm({
 
   useEffect(() => {
     let alive = true;
-    Promise.all([listIssues(projectId), listProjectStatuses(projectId).catch(() => undefined)]).then(
-      ([issues, sts]) => {
+    // 최근에 바뀐 열린 이슈 5건만 — 완료 제외·정렬은 서버가 한다
+    Promise.all([
+      findIssues(
+        { projectIds: [projectId], openOnly: true, triage: false },
+        { page: 0, size: ISSUE_PICK_COUNT },
+        { field: "updated", dir: "desc" },
+      ),
+      listProjectStatuses(projectId).catch(() => undefined),
+    ]).then(
+      ([page, sts]) => {
         if (!alive) return;
         setStatuses(sts);
-        setRecent(
-          issues
-            .filter((i) => statusKind(sts, i.status) !== "complete")
-            .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-            .slice(0, 5),
-        );
+        setRecent(page.items);
       },
       () => alive && setRecent([]),
     );
@@ -1343,10 +1347,11 @@ function AssignPickForm({
     setSearching(true);
     let alive = true;
     const t = setTimeout(() => {
-      searchIssues(text, 20).then(
-        (issues) => {
+      // 프로젝트 안에서 찾는다 — 전역 검색 20건을 받아 거르면 다른 프로젝트 이슈에 밀려 안 나온다
+      findIssues({ projectIds: [projectId], text }, { page: 0, size: ISSUE_PICK_COUNT }, { field: "updated", dir: "desc" }).then(
+        (page) => {
           if (!alive) return;
-          setFound(issues.filter((i) => i.projectId === projectId).slice(0, 5));
+          setFound(page.items);
           setSearching(false);
         },
         () => {

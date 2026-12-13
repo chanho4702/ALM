@@ -162,3 +162,10 @@
   justify-content: flex-end;
   gap: var(--chanho-space-75);
 }
+
+/* 보드·백로그가 무엇을 빼고 보여 주는지 — 눈에 거슬리지 않는 보조 문장 */
+.board-scope-note {
+  margin: 0;
+  color: var(--chanho-color-text-subtle);
+  font-size: var(--chanho-font-size-75);
+}

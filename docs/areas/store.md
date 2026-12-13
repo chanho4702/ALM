@@ -249,7 +249,13 @@ REST 전환 때 계약이 바뀌지 않는다. `listProjectChanges(projectId, {f
    대시보드 상태/담당자/우선순위 가젯은 집계 한 번씩으로, 목록의 라벨 선택지는 라벨 엔드포인트로 받는다 —
    이슈 전량을 읽지 않는다. 상태 조건은 `statuses`(상태 id)와 `statusCategories`(분류 id, 커스텀 상태도
    소속 분류로 걸림)를 나눠 보낸다. REST 어댑터는 같은 URL의 동시 GET을 응답 전까지만 하나로 묶는다(캐시 아님).
-   스프린트 번업 가젯은 스프린트에 들어왔다 나간 이슈까지 범위에 넣어야 해 아직 프로젝트 전량을 읽는다.
+   **화면은 `listIssues`(전량)를 부르지 않는다**(2026-12-14 ALM-2, `listIssues.usage.test.ts`가 지킨다). 많이 필요하면
+   `listIssueWindow(조건, 상한, 정렬)` → `{items, total, truncated}`(첫 쪽 뒤는 동시 5쪽, 한 쪽이라도 실패하면 던진다)를 쓰고,
+   `truncated`면 화면이 "전체 N개 중 M개"라고 알린다. 상한은 `issueSearch.ts`에 모여 있다 — 스프린트 1,000 · 타임라인 2,000 ·
+   리포트·에픽 5,000 · 백로그 구역 100씩 더 보기. 백로그 조건은 `noSprint`+`openOnly`+`RANK_SORT`(`pages/backlogData.ts`).
+   보드는 `listBoardIssueWindow` → `{items, total}`(`X-Total-Count`, 옛 서버면 null = 안내 없음): 칸반은 완료된 지 14일 넘은
+   이슈가 빠지고 보드당 2,000장까지다. 스프린트 리포트·번업 가젯은 `pages/reportData.ts`가 지금 소속 이슈 + 이력에 나오는
+   나간 이슈(`listIssuesByIds`, 200건까지)만 읽어 전량과 같은 결과를 낸다.
 3. `IssueListPage`는 검색을 250ms 묶고 필터·정렬·페이지 변경 시 해당 페이지만 서버에 묻는다(정렬도 서버 —
    담당자 열은 서버 정렬이 없어 정렬 버튼을 내지 않는다). 사용자·상태 등 메타데이터는 프로젝트 진입·저장 후에만
    갱신하며, 라벨 조회가 첫 페이지 표시를 막지 않는다. CSV 내보내기는 현재 페이지(또는 선택)만이며 버튼·알림이 그렇게 말한다.
@@ -397,7 +403,7 @@ project.deleted_at)으로 낸다. 프로젝트 보관(`archivedAt`)은 읽기 �
   (normalize `??= {}`). 척도 검사(`assertPointsInScale`)는 포인트가 **바뀔 때만**(서버와 같은 문구). 타입·순수 함수는 `model/cycles.ts`(`allowedPointsOf`·`formatPoints`).
 - **스프린트 완료** `completeSprint(id, {moveUnfinishedTo?, carryOver?: "next"|"backlog"})` → `SprintCompletion`(= Sprint + `carryOver | null`).
   우선순위: 스프린트 id > carryOver > 설정 기본값(REST는 아무것도 안 보내면 서버가 설정을 쓴다). 목업은 서버처럼 다음 스프린트 자동 생성(끝 숫자 +1, 서울 날짜 + 쿨다운·길이).
-- **검색 `triage`** — `IssueSearchCriteria.triage`(true 대기열만 / false 제외 / 생략 둘 다). REST `listIssues`(보드·백로그)는 `triage=false`로 묻고 total로 끝까지 읽는다.
+- **검색 `triage`** — `IssueSearchCriteria.triage`(true 대기열만 / false 제외 / 생략 둘 다). 보드·백로그·요약·리포트는 `triage=false`로 묻는다.
 - **uiStore 사용자별 자리** — 즐겨찾기(`favoritesByUser`)·이슈 만들기 초안(`createDraftsByUser`)은 `setUiUser(id)`(AppShell이 현재 사용자를 읽으면)로 주인을
   정한다. 그 전 값은 익명 자리에 있다가 물려받는다. 옛 `starredProjectIds`는 프로젝트 즐겨찾기로 읽히고 첫 쓰기 때 옮겨 적힌다. 테스트는 `vitest.setup.ts`가 매번 익명으로 되돌린다.
 

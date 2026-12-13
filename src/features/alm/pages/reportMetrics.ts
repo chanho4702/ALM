@@ -145,19 +145,40 @@ export function stateAt(
   return { status, sprintId, replayed: true };
 }
 
+/** 이력에 한 번이라도 이 스프린트가 등장한 이슈 id */
+export function touchedIssueIds(sprintId: string, changes: IssueChange[]): string[] {
+  return [
+    ...new Set(
+      changes
+        .filter(
+          (change) =>
+            change.sprintId === sprintId ||
+            (change.field === "sprint" &&
+              (change.fromValue === sprintId || change.toValue === sprintId)),
+        )
+        .map((change) => change.issueId),
+    ),
+  ];
+}
+
 /** 이력에 한 번이라도 이 스프린트가 등장한 이슈 + 현재 소속 이슈 */
 export function candidates(sprintId: string, issues: Issue[], changes: IssueChange[]): Issue[] {
-  const touched = new Set(
-    changes
-      .filter(
-        (change) =>
-          change.sprintId === sprintId ||
-          (change.field === "sprint" &&
-            (change.fromValue === sprintId || change.toValue === sprintId)),
-      )
-      .map((change) => change.issueId),
-  );
+  const touched = new Set(touchedIssueIds(sprintId, changes));
   return issues.filter((issue) => issue.sprintId === sprintId || touched.has(issue.id));
+}
+
+/**
+ * 이슈별 변경 이력 — 날짜마다 이슈마다 전체 이력(최대 2만 건)을 훑지 않게 한 번만 나눈다.
+ * 순서(시간 오름차순)는 그대로라 `stateAt`에 전체를 넘긴 것과 결과가 같다.
+ */
+export function changesOf(changes: IssueChange[]): (issue: Issue) => IssueChange[] {
+  const byIssue = new Map<string, IssueChange[]>();
+  for (const change of changes) {
+    const list = byIssue.get(change.issueId);
+    if (list) list.push(change);
+    else byIssue.set(change.issueId, [change]);
+  }
+  return (issue) => byIssue.get(issue.id) ?? [];
 }
 
 export function burndownSeries(input: {
@@ -170,16 +191,17 @@ export function burndownSeries(input: {
 }): BurndownSeries {
   const { sprint, issues, changes, statuses, unit, today } = input;
   const pool = candidates(sprint.id, issues, changes);
+  const historyOf = changesOf(changes);
   const reference = sprint.completedAt ?? endOfLocalDay(today);
   // 완료된 스프린트의 미완료 이슈는 이미 다른 곳으로 옮겨졌다 — 이관 직전 소속으로 세야
   // "예상 미입력" 경고가 사라지지 않는다.
   const membersAtReference = pool.filter((issue) => {
-    const state = stateAt(issue, changes, reference, sprint.completedAt);
+    const state = stateAt(issue, historyOf(issue), reference, sprint.completedAt);
     return state.replayed ? state.sprintId === sprint.id : issue.sprintId === sprint.id;
   });
   const missingEstimates = membersAtReference.filter((issue) => issue.estimateHours == null).length;
   const historyMissing = pool.filter(
-    (issue) => !stateAt(issue, changes, reference).replayed,
+    (issue) => !stateAt(issue, historyOf(issue), reference).replayed,
   ).length;
   const base = { unit, missingEstimates, historyMissing, poolSize: pool.length };
 
@@ -200,7 +222,7 @@ export function burndownSeries(input: {
 
   const remainingAt = (at: string): number =>
     pool.reduce((sum, issue) => {
-      const state = stateAt(issue, changes, at);
+      const state = stateAt(issue, historyOf(issue), at);
       const inSprint = state.replayed ? state.sprintId === sprint.id : issue.sprintId === sprint.id;
       if (!inSprint) return sum;
       return statusKind(statuses, state.status) === "complete" ? sum : sum + weight(issue);
@@ -247,21 +269,21 @@ export function sprintReport(input: {
   const { sprint, issues, changes, statuses, sprints, now } = input;
   const reference = sprint.completedAt ?? now;
   const pool = candidates(sprint.id, issues, changes);
+  const historyOf = changesOf(changes);
   const startedAt = sprint.startedAt ?? sprint.plannedStart ?? null;
 
   const completed: Issue[] = [];
   const notCompleted: UnfinishedRow[] = [];
   for (const issue of pool) {
-    const state = stateAt(issue, changes, reference, sprint.completedAt);
+    const state = stateAt(issue, historyOf(issue), reference, sprint.completedAt);
     const inSprint = state.replayed ? state.sprintId === sprint.id : issue.sprintId === sprint.id;
     if (!inSprint) continue;
     if (statusKind(statuses, state.status) === "complete") {
       completed.push(issue);
       continue;
     }
-    const transfer = changes.find(
+    const transfer = historyOf(issue).find(
       (change) =>
-        change.issueId === issue.id &&
         change.field === "sprint" &&
         change.fromValue === sprint.id &&
         sprint.completedAt !== undefined &&
@@ -279,8 +301,8 @@ export function sprintReport(input: {
   const removed: Issue[] = [];
   if (startedAt !== null) {
     for (const issue of pool) {
-      const atStart = stateAt(issue, changes, startedAt);
-      const atEnd = stateAt(issue, changes, reference, sprint.completedAt);
+      const atStart = stateAt(issue, historyOf(issue), startedAt);
+      const atEnd = stateAt(issue, historyOf(issue), reference, sprint.completedAt);
       const inAtStart = atStart.replayed
         ? atStart.sprintId === sprint.id
         : issue.sprintId === sprint.id;

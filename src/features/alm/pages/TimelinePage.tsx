@@ -1,12 +1,13 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import { useParams } from "react-router";
-import { Button, EmptyState } from "@chanho/react";
+import { Banner, Button, EmptyState } from "@chanho/react";
 import { Gantt, Willow } from "@svar-ui/react-gantt";
 import type { ITask } from "@svar-ui/react-gantt";
 import "@svar-ui/react-gantt/all.css";
 import type { Issue, IssueLink, IssueTypeDef, WorkflowStatus } from "../store/types";
-import { listIssues, listIssueLinks, listProjectStatuses } from "../store/jiraStore";
+import { listIssueWindow, listProjectLinks, listProjectStatuses } from "../store/jiraStore";
+import { TIMELINE_LOAD_LIMIT } from "../store/issueSearch";
 import { useIssueModal } from "../components/useIssueModal";
 import { useIssueTypes } from "../components/useIssueTypes";
 import { IssueTypeGlyph } from "../components/IssueTypeGlyph";
@@ -84,12 +85,19 @@ function buildRows(issues: Issue[], types: IssueTypeDef[]): TimelineRow[] {
     return { issue, isChild: parentId !== null, parentId, start, end };
   };
 
+  const childrenOf = new Map<string, Issue[]>();
+  for (const issue of sorted) {
+    if (!issue.parentId) continue;
+    const list = childrenOf.get(issue.parentId);
+    if (list) list.push(issue);
+    else childrenOf.set(issue.parentId, [issue]);
+  }
   const rows: TimelineRow[] = [];
   const grouped = new Set<string>();
   for (const epic of sorted.filter((issue) => typeLevel(types, issue.type) === "epic")) {
     rows.push(toRow(epic, null));
     grouped.add(epic.id);
-    for (const child of sorted.filter((issue) => issue.parentId === epic.id)) {
+    for (const child of childrenOf.get(epic.id) ?? []) {
       rows.push(toRow(child, epic.id));
       grouped.add(child.id);
     }
@@ -222,6 +230,11 @@ export function TimelinePage() {
   const [issues, setIssues] = useState<Issue[] | null>(null); // null = 로딩 중
   const [statuses, setStatuses] = useState<WorkflowStatus[]>([]);
   const [links, setLinks] = useState<IssueLink[]>([]);
+  /** 조건 전체 건수 — 받은 이슈보다 많으면 상한에 걸린 것이다 */
+  const [total, setTotal] = useState(0);
+  /** 차단 관계가 다 있는지 — partial은 서버 상한에 걸려 일부만 받은 것 */
+  const [linksState, setLinksState] = useState<"ok" | "partial" | "failed">("ok");
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>("Day");
   const types = useIssueTypes();
   // SVG 계측이 없는 환경(jsdom)은 그리기 전에 대체본으로 보낸다 — 침묵 실패가 아니라 상태로 남긴다
@@ -235,21 +248,39 @@ export function TimelinePage() {
   const reload = useCallback(async () => {
     if (!projectId) return;
     const mine = ++generation.current;
-    const [issueList, statusList] = await Promise.all([
-      listIssues(projectId),
-      listProjectStatuses(projectId),
-    ]);
-    // 차단 링크를 간트 의존선으로 쓴다 — 이슈별 조회라 목록을 받은 뒤에 모은다
-    const linkLists = await Promise.all(issueList.map((issue) => listIssueLinks(issue.id)));
+    // 차단 링크는 간트 의존선이다 — 일정과 함께 묻되 기다리지 않고, 실패해도 일정은 그린다
+    const linkRequest = listProjectLinks(projectId).catch(() => null);
+    let loaded;
+    try {
+      loaded = await Promise.all([
+        // 최근에 바뀐 것부터 상한까지 — 넘으면 오래 안 바뀐 이슈가 빠지고 화면이 알린다
+        listIssueWindow({ projectIds: [projectId], triage: false }, TIMELINE_LOAD_LIMIT, { field: "updated", dir: "desc" }),
+        listProjectStatuses(projectId),
+      ]);
+    } catch (error) {
+      if (mine === generation.current) {
+        setLoadError(error instanceof Error ? error.message : "잠시 후 다시 시도해 주세요.");
+      }
+      return;
+    }
     if (mine !== generation.current) return;
-    setIssues(issueList);
+    const [window, statusList] = loaded;
+    setLoadError(null);
+    setIssues(window.items);
+    setTotal(window.total);
     setStatuses(statusList);
-    // 같은 링크가 양쪽 이슈 조회에 한 번씩 나오므로 id로 중복을 걷는다
-    const unique = new Map(linkLists.flat().map((view) => [view.link.id, view.link]));
-    setLinks([...unique.values()]);
+    const linkWindow = await linkRequest;
+    if (mine !== generation.current) return;
+    // 못 읽었으면 옛 선도 지운다 — 방금 지운 연결이 그대로 그려지지 않게
+    setLinks(linkWindow?.items ?? []);
+    setLinksState(!linkWindow ? "failed" : linkWindow.total > linkWindow.items.length ? "partial" : "ok");
   }, [projectId]);
 
   useEffect(() => {
+    setIssues(null); // 프로젝트가 바뀌면 이전 일정을 보여 주지 않는다
+    setLinks([]);
+    setLinksState("ok");
+    setLoadError(null);
     void reload();
   }, [reload]);
 
@@ -357,6 +388,24 @@ export function TimelinePage() {
     return { from: starts[0], to: ends[ends.length - 1] };
   }, [rows]);
 
+  if (loadError !== null && issues === null) {
+    return (
+      <div role="alert">
+        <EmptyState
+          title="타임라인을 불러오지 못했습니다"
+          description={loadError}
+          primaryAction={{
+            label: "다시 시도",
+            onClick: () => {
+              setLoadError(null);
+              void reload();
+            },
+          }}
+        />
+      </div>
+    );
+  }
+
   if (issues === null) {
     return (
       <BlockSkeleton label="타임라인 불러오는 중" height={520} actions={2} />
@@ -377,7 +426,7 @@ export function TimelinePage() {
       <section className="timeline" data-testid="timeline">
         <div className="timeline-toolbar">
           <span className="timeline-summary">
-            이슈 {rows.length}개{span ? ` · ${span.from} ~ ${span.to}` : ""}
+            이슈 {total.toLocaleString()}개{span ? ` · ${span.from} ~ ${span.to}` : ""}
           </span>
           {/* 차트가 없으면 조작할 대상도 없다 — 대체본에선 요약만 남긴다 */}
           {!chartFailed && (
@@ -405,6 +454,21 @@ export function TimelinePage() {
         <p className="timeline-help" id="timeline-help">
           막대나 행을 누르면 이슈 상세가 열립니다. 이어진 선은 차단 관계입니다.
         </p>
+        {loadError !== null ? (
+          <Banner variant="warning">최신 일정을 다시 불러오지 못했습니다 — {loadError}</Banner>
+        ) : null}
+        {total > issues.length ? (
+          <Banner variant="warning">
+            {`전체 ${total.toLocaleString()}개 중 최근에 바뀐 ${issues.length.toLocaleString()}개만 표시합니다. 나머지는 이슈 목록에서 볼 수 있습니다.`}
+          </Banner>
+        ) : null}
+        {linksState !== "ok" ? (
+          <p className="timeline-help" role="status">
+            {linksState === "failed"
+              ? "차단 관계를 불러오지 못해 선을 그리지 않았습니다."
+              : "연결이 많아 차단 관계를 일부만 선으로 이었습니다. 나머지는 이슈 상세에서 볼 수 있습니다."}
+          </p>
+        ) : null}
 
         {chartFailed ? (
           <>

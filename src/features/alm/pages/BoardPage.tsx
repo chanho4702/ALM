@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isDuplicateSubmit } from "../store/mapping";
 import { CalendarX2, Clock, Kanban, Layers, MoreHorizontal, RefreshCw, Timer, Users, Zap } from "lucide-react";
 import type { ReactNode } from "react";
-import { Navigate, useNavigate, useParams } from "react-router";
+import { Link, Navigate, useNavigate, useParams } from "react-router";
 import {
   DndContext,
   DragOverlay,
@@ -12,23 +12,24 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import type { DragEndEvent, DragStartEvent } from "@dnd-kit/core";
-import { Button, Dropdown, EmptyState, Lozenge, Select, useToast } from "@chanho/react";
-import type { Board, BoardSwimlane, CompleteSprintOptions, Issue, IssueTransitionOption, Sprint, User, WorkflowStatus } from "../store/types";
+import { Banner, Button, Dropdown, EmptyState, Lozenge, Select, useToast } from "@chanho/react";
+import type { Board, BoardSwimlane, Issue, IssueTransitionOption, Sprint, User, WorkflowStatus } from "../store/types";
 import {
   createIssue,
   getBoard,
-  listBoardIssues,
+  listBoardIssueWindow,
   listIssueTransitions,
-  listIssues,
+  listIssueWindow,
+  listProjectLabels,
   listProjectStatuses,
   listSprints,
   listUsers,
   moveIssue,
 } from "../store/jiraStore";
+import { ISSUE_LOAD_LIMIT } from "../store/issueSearch";
 import { BoardColumn } from "../components/BoardColumn";
 import { BoardSettingsModal } from "../components/BoardSettingsModal";
 import { SprintCompleteModal } from "../components/SprintCompleteModal";
-import { statusKind } from "../components/labels";
 import { remainingDays, todayKey } from "./dashboardMetrics";
 import {
   BoardFilterBar,
@@ -68,10 +69,10 @@ export function BoardPage() {
   /** 프로젝트의 모든 스프린트 — 스프린트 완료 시 이관 후보 */
   const [sprints, setSprints] = useState<Sprint[]>([]);
   const [issues, setIssues] = useState<Issue[]>([]);
-  /** 프로젝트 전체 이슈 — 보드 필터 밖의 이슈까지 세야 하는 스프린트 완료 모달용 */
-  const [projectIssues, setProjectIssues] = useState<Issue[]>([]);
-  /** 완료 확인 중인 스프린트 (null이면 모달 닫힘) */
-  const [completingSprint, setCompletingSprint] = useState<Sprint | null>(null);
+  /** 서버가 보드당 카드 수를 자르기 전 건수(`X-Total-Count`). null이면 건수를 모르는 옛 서버 — 안내를 내지 않는다 */
+  const [boardTotal, setBoardTotal] = useState<number | null>(null);
+  /** 에픽이 상한보다 많아 일부 이름을 못 받았다 */
+  const [epicsTruncated, setEpicsTruncated] = useState(false);
   const [users, setUsers] = useState<User[]>([]);
   /** 프로젝트 워크플로 상태 (order순) — 컬럼 구성의 원천 */
   const [statuses, setStatuses] = useState<WorkflowStatus[]>([]);
@@ -102,16 +103,19 @@ export function BoardPage() {
       setBoard(null);
       return;
     }
-    const [boardIssues, sprintList, epics, statusList] = await Promise.all([
-      listBoardIssues(found.id),
+    const [cards, sprintList, epics, statusList] = await Promise.all([
+      listBoardIssueWindow(found.id),
       found.type === "scrum" ? listSprints(projectId) : Promise.resolve([]),
-      // 에픽만 — 전체 이슈는 스프린트 완료 모달을 열 때만 받는다(리로드는 DnD·인라인 생성마다 돈다)
-      listIssues(projectId, { type: "epic" }),
+      // 에픽만 — 카드의 에픽 이름·에픽별 그룹용(리로드는 DnD·인라인 생성마다 돈다)
+      listIssueWindow({ projectIds: [projectId], types: ["epic"], triage: false }, ISSUE_LOAD_LIMIT, { field: "key", dir: "asc" }),
       listProjectStatuses(projectId),
     ]);
-    setIssues(boardIssues);
+    setIssues(cards.items);
+    setBoardTotal(cards.total);
+    setLoadedCount(cards.items.length);
     setStatuses(statusList);
-    setEpicsById(Object.fromEntries(epics.map((e) => [e.id, e.title])));
+    setEpicsById(Object.fromEntries(epics.items.map((e) => [e.id, e.title])));
+    setEpicsTruncated(epics.truncated);
     setSprints(sprintList);
     setSprint(sprintList.find((s) => s.state === "active") ?? null);
     setBoard((prev) => {
@@ -136,7 +140,16 @@ export function BoardPage() {
   const boardFiltered = Boolean(
     board && (board.filter.assigneeIds.length > 0 || board.filter.types.length > 0 || board.filter.labels.length > 0),
   );
-  useRealtimeIssueSync({ issues, setIssues, reload, mode: boardFiltered ? "reload" : "patch" });
+  /** 서버가 자른 보드 — 화면에 없는 카드가 더 있다 */
+  const [loadedCount, setLoadedCount] = useState(0);
+  const boardTruncated = boardTotal !== null && boardTotal > loadedCount;
+  useRealtimeIssueSync({
+    issues,
+    setIssues,
+    reload,
+    mode: boardFiltered ? "reload" : "patch",
+    partial: boardTruncated,
+  });
 
   /** userId → 사용자. 카드·스윔레인 아바타가 프로필 사진을 여기서 읽는다 */
   const usersById = useMemo(() => Object.fromEntries(users.map((u) => [u.id, u])), [users]);
@@ -157,6 +170,25 @@ export function BoardPage() {
   const labelOptions = useMemo(
     () => [...new Set(issues.flatMap((i) => i.labels))].sort(),
     [issues],
+  );
+  /** 저장 필터의 라벨 선택지 — 보드가 자르거나 뺀 이슈의 라벨도 골라야 하므로 설정을 열 때 프로젝트 라벨을 읽는다 */
+  const [projectLabels, setProjectLabels] = useState<string[]>([]);
+  useEffect(() => {
+    if (!settingsOpen || !projectId) return;
+    let cancelled = false;
+    listProjectLabels(projectId).then(
+      (labels) => {
+        if (!cancelled) setProjectLabels(labels);
+      },
+      () => undefined, // 못 읽으면 보드에 있는 라벨만 고른다
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [settingsOpen, projectId]);
+  const settingsLabels = useMemo(
+    () => [...new Set([...projectLabels, ...labelOptions])].sort(),
+    [projectLabels, labelOptions],
   );
 
   /**
@@ -295,7 +327,6 @@ export function BoardPage() {
     reload,
     onShowSprint: (sprintId) => navigate(`/projects/${projectId}/backlog#sprint-${sprintId}`),
   });
-  const handleCompleteSprint = (target: Sprint, options: CompleteSprintOptions) => completion.complete(target, options);
 
   /** 드래그 중인 이슈의 가용 전환 — 같은 이슈는 요청 하나를 나눠 쓴다 */
   const optionsFor = (issueId: string): Promise<IssueTransitionOption[]> => {
@@ -572,7 +603,8 @@ export function BoardPage() {
                     onCreateIssue={column.statuses.length > 0 ? handleColumnCreate : undefined}
                     columnName={column.name}
                     workflowStatus={statuses.find((s) => s.id === column.statuses[0])}
-                    wipLimit={column.wipLimit ?? null}
+                    // 잘린 보드의 장수는 열 전체가 아니다 — 8/10처럼 여유 있어 보이지 않게 비교하지 않는다(안내에 적는다)
+                    wipLimit={boardTruncated ? null : (column.wipLimit ?? null)}
                     blockedReason={blocked && !blocked.allowed ? blocked.reason : null}
                     selectedIds={interactions.selected}
                   />
@@ -647,12 +679,7 @@ export function BoardPage() {
             <Button
               variant="secondary"
               size="small"
-              onClick={() =>
-                void listIssues(projectId!).then((all) => {
-                  setProjectIssues(all); // 미완료 집계는 보드 필터 밖 이슈까지 봐야 한다
-                  setCompletingSprint(sprint);
-                })
-              }
+              onClick={() => void completion.request(sprint)}
             >
               스프린트 완료
             </Button>
@@ -679,37 +706,43 @@ export function BoardPage() {
           quick={quick}
           onChange={setQuick}
         />
+        {boardTruncated ? (
+          <Banner variant="warning">
+            {`전체 ${boardTotal.toLocaleString()}장 중 ${loadedCount.toLocaleString()}장 표시 — 필터나 검색으로 좁혀 주세요. 위 빠른 필터는 표시된 카드에서만 찾으니, 나머지까지 거르려면 보드 설정의 필터를 쓰세요. 열의 숫자도 표시된 카드만 센 값${columns.some((column) => column.wipLimit != null) ? "이라 WIP 제한과 비교하지 않습니다" : "입니다"}.`}
+          </Banner>
+        ) : null}
+        {epicsTruncated ? (
+          <Banner variant="warning">
+            {`에픽이 많아 ${ISSUE_LOAD_LIMIT.toLocaleString()}개까지만 이름을 불러왔습니다. 나머지 에픽의 이슈는 '에픽 없음'으로 보입니다.`}
+          </Banner>
+        ) : null}
+        {board.type === "kanban" && boardTotal !== null ? (
+          <p className="board-scope-note">
+            완료된 지 14일이 넘은 이슈는 보드에 나오지 않습니다.{" "}
+            <Link to={`/projects/${projectId}/issues`}>이슈 목록에서 보기</Link>
+          </p>
+        ) : null}
       </div>
       {content}
       <BoardSettingsModal
         board={board}
         users={users}
         statuses={statuses}
-        labelOptions={labelOptions}
+        labelOptions={settingsLabels}
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
         onSaved={reload}
         onDeleted={() => navigate(`/projects/${projectId}/board`)}
       />
-      {/* 백로그와 같은 완료 흐름 — 미완료 이슈는 보드 필터 밖까지 세야 하므로 프로젝트 전체 이슈 기준 */}
+      {/* 백로그와 같은 완료 흐름 — 미완료 이슈는 보드 필터·상한과 무관하게 스프린트 전체 기준으로 서버가 센다 */}
       <SprintCompleteModal
-        sprint={completingSprint}
-        unfinished={
-          completingSprint
-            ? projectIssues.filter(
-                (issue) =>
-                  issue.sprintId === completingSprint.id &&
-                  statusKind(statuses, issue.status) !== "complete",
-              )
-            : []
-        }
-        targets={sprints.filter((s) => s.id !== completingSprint?.id && s.state !== "done")}
+        sprint={completion.pending?.sprint ?? null}
+        unfinished={completion.pending?.unfinished ?? []}
+        unfinishedTotal={completion.pending?.unfinishedTotal ?? 0}
+        targets={sprints.filter((s) => s.id !== completion.pending?.sprint.id && s.state !== "done")}
         statuses={statuses}
-        onClose={() => setCompletingSprint(null)}
-        onConfirm={(target, options) => {
-          setCompletingSprint(null);
-          void handleCompleteSprint(target, options);
-        }}
+        onClose={completion.cancel}
+        onConfirm={(target, options) => void completion.complete(target, options)}
       />
       <BulkEditModal
         open={bulkOpen}

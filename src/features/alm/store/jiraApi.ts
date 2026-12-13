@@ -14,6 +14,8 @@ export {
 } from "./api/projects";
 export {
   findIssues,
+  listIssueWindow,
+  listIssuesByIds,
   aggregateIssues,
   listProjectLabels,
   listIssuesPage,
@@ -226,6 +228,7 @@ export {
   addWorklog,
   deleteWorklog,
   listIssueLinks,
+  listProjectLinks,
   addIssueLink,
   listWebLinks,
   addWebLink,
@@ -243,6 +246,7 @@ export {
   updateBoard,
   deleteBoard,
   listBoardIssues,
+  listBoardIssueWindow,
 } from "./api/collab";
 export {
   listUsers,

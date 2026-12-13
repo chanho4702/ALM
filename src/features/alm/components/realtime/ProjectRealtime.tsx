@@ -162,9 +162,22 @@ export interface UseRealtimeIssueSyncOptions {
    * 하는 화면(이슈 목록)은 신호마다 한 페이지를 다시 읽는다(신호가 몰리면 한 번으로 모은다).
    */
   mode?: "patch" | "reload";
+  /**
+   * 화면이 조건에 맞는 이슈를 다 갖고 있지 않다(상한·"더 보기") — 갖고 있지 않은 이슈의 신호는 그 이슈를 읽지 않고
+   * 화면 전체를 다시 읽어 건수와 순서를 맞춘다. 큰 프로젝트는 이런 신호가 잦아 더 길게 모은다.
+   */
+  partial?: boolean;
+  /** 화면 안 묶음(스프린트 패널 등) — 다시 읽은 이슈가 다른 묶음으로 갔으면 그 안의 자리를 서버 순서로 다시 읽는다 */
+  groupOf?: (issue: Issue) => string;
+  /**
+   * 화면이 서버 합계로 보여 주는 값들 — 다시 읽은 이슈의 이 값이 달라졌으면 합계도 다시 읽는다. 합계를 받은 이슈로
+   * 직접 더하는 묶음은 빈 문자열을 준다.
+   */
+  totalsOf?: (issue: Issue) => string;
 }
 
 const RELOAD_COALESCE_MS = 250;
+const UNLOADED_COALESCE_MS = 1_500;
 
 export function useRealtimeIssueSync({
   issues,
@@ -172,29 +185,45 @@ export function useRealtimeIssueSync({
   reload,
   belongs = (issue) => !issue.triageState,
   mode = "patch",
+  partial = false,
+  groupOf,
+  totalsOf,
 }: UseRealtimeIssueSyncOptions) {
   const issuesRef = useRef(issues);
   issuesRef.current = issues;
-  const latest = useRef({ setIssues, reload, belongs });
-  latest.current = { setIssues, reload, belongs };
+  const latest = useRef({ setIssues, reload, belongs, groupOf, totalsOf });
+  latest.current = { setIssues, reload, belongs, groupOf, totalsOf };
   /** 이슈 id → 본 가장 높은 version(신호 순서가 뒤집혀도 옛 값을 다시 쓰지 않게) */
   const seen = useRef(new Map<string, number>());
-  const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reloadTimer = useRef<{ timer: ReturnType<typeof setTimeout>; due: number } | null>(null);
   const inflight = useRef(new Map<string, Promise<void>>());
 
   useEffect(
     () => () => {
-      if (reloadTimer.current) clearTimeout(reloadTimer.current);
+      if (reloadTimer.current) clearTimeout(reloadTimer.current.timer);
     },
     [],
   );
 
-  const scheduleReload = () => {
-    if (reloadTimer.current) return;
-    reloadTimer.current = setTimeout(() => {
-      reloadTimer.current = null;
-      void latest.current.reload();
-    }, RELOAD_COALESCE_MS);
+  const scheduleReload = (delay = RELOAD_COALESCE_MS) => {
+    const due = Date.now() + delay;
+    if (reloadTimer.current) {
+      if (reloadTimer.current.due <= due) return;
+      clearTimeout(reloadTimer.current.timer);
+    }
+    reloadTimer.current = {
+      due,
+      timer: setTimeout(() => {
+        reloadTimer.current = null;
+        void latest.current.reload();
+      }, delay),
+    };
+  };
+
+  /** 목록에서 뺀다 — 일부만 받은 화면이면 빈자리에 다음 이슈가 들어오고 건수가 줄어야 하므로 모아서 다시 읽는다 */
+  const dropIssue = (id: string) => {
+    if (partial) scheduleReload(UNLOADED_COALESCE_MS);
+    latest.current.setIssues((list) => list.filter((issue) => issue.id !== id));
   };
 
   const { state, meId } = useProjectRealtime((event) => {
@@ -212,7 +241,7 @@ export function useRealtimeIssueSync({
     if (event.version !== null) seen.current.set(event.issueId, Math.max(known, event.version));
     const remote = event.actorId !== meId;
     if (decision === "remove") {
-      latest.current.setIssues((list) => list.filter((issue) => issue.id !== event.issueId));
+      dropIssue(event.issueId);
       return;
     }
     if (decision === "reload" || mode === "reload") {
@@ -220,18 +249,23 @@ export function useRealtimeIssueSync({
       if (remote) flashIssue(event.issueKey);
       return;
     }
+    if (!local && partial) {
+      scheduleReload(UNLOADED_COALESCE_MS);
+      return;
+    }
     // refetch — 같은 이슈 신호가 몰리면 요청 하나로
     if (inflight.current.has(event.issueId)) return;
     const work = (async () => {
       const fresh = event.issueKey ? await getIssueByKey(event.issueKey) : null;
       if (!fresh) {
-        latest.current.setIssues((list) => list.filter((issue) => issue.id !== event.issueId));
+        dropIssue(event.issueId);
         return;
       }
       seen.current.set(fresh.id, Math.max(seen.current.get(fresh.id) ?? -1, fresh.version));
-      const present = issuesRef.current?.some((issue) => issue.id === fresh.id) ?? false;
+      const shown = issuesRef.current?.find((issue) => issue.id === fresh.id);
+      const present = shown !== undefined;
       if (!latest.current.belongs(fresh)) {
-        if (present) latest.current.setIssues((list) => list.filter((issue) => issue.id !== fresh.id));
+        if (present) dropIssue(fresh.id);
         return;
       }
       if (!present) {
@@ -239,6 +273,9 @@ export function useRealtimeIssueSync({
         scheduleReload();
       } else {
         latest.current.setIssues((list) => list.map((issue) => (issue.id === fresh.id ? fresh : issue)));
+        const { groupOf: group, totalsOf: totals } = latest.current;
+        if (group && group(shown) !== group(fresh)) scheduleReload();
+        else if (totals && totals(shown) !== totals(fresh)) scheduleReload(UNLOADED_COALESCE_MS);
       }
       if (remote) flashIssue(fresh.key);
     })()

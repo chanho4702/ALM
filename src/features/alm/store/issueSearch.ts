@@ -2,10 +2,12 @@
  * 서버 이슈 검색·집계 계약(`GET /api/alm/issues/search`·`/aggregate`, `/projects/{id}/labels`)의 프론트 모델.
  * REST 어댑터(`jiraApi.ts`)와 목업(`jiraMock.ts`)이 같은 의미로 구현한다 — 화면은 `jiraStore` 파사드만 쓴다.
  */
+import { type Gate, settleWithConcurrency } from "./concurrency";
 import type { IssueQuery } from "./searchQuery";
+import type { Issue, IssueLink } from "./types";
 
-/** 서버가 아는 정렬 기준. 담당자 정렬은 없다(이름이 org-service에 있다) — 화면이 정렬 선택지로 내지 않는다 */
-export type IssueSortField = "updated" | "created" | "due" | "priority" | "key" | "title" | "status" | "type";
+/** 서버가 아는 정렬 기준. `rank`는 보드·백로그에 보이는 순서다(오름차순으로 쓴다). 담당자 정렬은 없다(이름이 org-service에 있다) — 화면이 정렬 선택지로 내지 않는다 */
+export type IssueSortField = "rank" | "updated" | "created" | "due" | "priority" | "key" | "title" | "status" | "type";
 
 export interface IssueSort {
   field: IssueSortField;
@@ -32,6 +34,8 @@ export interface IssueSearchCriteria {
   labels?: string[];
   componentIds?: string[];
   sprintId?: string;
+  /** 스프린트가 없는 이슈만 — 백로그 구역 */
+  noSprint?: boolean;
   parentId?: string;
   fixVersionId?: string;
   dueBefore?: string;
@@ -55,6 +59,69 @@ export interface IssueAggregate {
 
 /** 서버 검색 한 페이지의 최대 크기 */
 export const MAX_SEARCH_PAGE_SIZE = 200;
+
+/** 보드·백로그에 보이는 순서 */
+export const RANK_SORT: IssueSort = { field: "rank", dir: "asc" };
+
+/**
+ * 한 번에 읽는 이슈 수의 상한(ALM-2). 프로젝트 하나가 5만 건이어도 화면이 읽는 양은 여기서 멈추고,
+ * 상한에 걸리면 화면이 "전체 N개 중 M개"라고 알린다 — 조용히 일부만 보여 주지 않는다.
+ */
+export const ISSUE_LOAD_LIMIT = 5000;
+/** 스프린트 하나(백로그 패널·요약 카드) */
+export const SPRINT_LOAD_LIMIT = 1000;
+/** 타임라인 — 행마다 막대와 표 줄을 그려 다른 화면보다 작다 */
+export const TIMELINE_LOAD_LIMIT = 2000;
+/** 백로그 구역 "더 보기" 한 번에 늘리는 수 */
+export const BACKLOG_PAGE_SIZE = 100;
+
+/** 앞에서부터 상한까지 읽은 목록. `total`은 조건 전체 건수, `truncated`면 상한 뒤에 더 있다 */
+export interface IssueWindow {
+  items: Issue[];
+  total: number;
+  truncated: boolean;
+}
+
+/**
+ * 검색 쪽을 상한까지 모은다 — 첫 쪽으로 전체 건수를 알고 나머지 쪽은 동시에(상한 5) 읽는다.
+ * 한 쪽이라도 실패하면 던진다(빠진 채로 돌려주지 않는다). 읽는 사이 순서가 바뀌어 두 쪽에 걸친 이슈는 한 번만 넣는다.
+ * 여러 창을 함께 읽는 화면은 `gate`를 나눠 줘 통틀어 동시 요청 수를 묶는다.
+ */
+export async function collectIssueWindow(
+  readPage: (page: number, size: number) => Promise<{ items: Issue[]; total: number }>,
+  limit: number,
+  gate: Gate = (work) => work(),
+): Promise<IssueWindow> {
+  const size = Math.min(MAX_SEARCH_PAGE_SIZE, limit);
+  const first = await gate(() => readPage(0, size));
+  const pageCount = Math.ceil(Math.min(limit, first.total) / size);
+  const rest = await settleWithConcurrency(
+    Array.from({ length: Math.max(0, pageCount - 1) }, (_, index) => index + 1),
+    (page) => gate(() => readPage(page, size)),
+  );
+  const byId = new Map(first.items.map((issue) => [issue.id, issue]));
+  for (const result of rest) {
+    if (result.status === "rejected") throw result.reason;
+    for (const issue of result.value.items) if (!byId.has(issue.id)) byId.set(issue.id, issue);
+  }
+  const items = [...byId.values()].slice(0, limit);
+  return { items, total: Math.max(first.total, items.length), truncated: first.total > items.length };
+}
+
+/** 보드 카드와 상한 전 건수. `total`이 null이면 건수를 모르는 옛 서버다 */
+export interface BoardIssueWindow {
+  items: Issue[];
+  total: number | null;
+}
+
+/** 프로젝트 링크 일괄 조회의 서버 상한 — 목업이 같은 수에서 자른다 */
+export const PROJECT_LINK_LIMIT = 10_000;
+
+/** 프로젝트에 걸린 이슈 링크(id 순)와 상한 전 건수 */
+export interface ProjectLinkWindow {
+  items: IssueLink[];
+  total: number;
+}
 
 /** 스마트/기본 검색 쿼리 → 서버 검색 조건. 쿼리의 `statuses`는 분류 id, `statusIds`는 상태 id다 */
 export function queryToCriteria(query: IssueQuery): { criteria: IssueSearchCriteria; sort: IssueSort } {

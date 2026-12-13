@@ -6,8 +6,6 @@ import {
   aggregateIssues,
   findIssues,
   listAllStatuses,
-  listIssues,
-  listProjectChanges,
   listProjectStatuses,
   listProjectWorklogs,
   listSprints,
@@ -24,7 +22,7 @@ import { priorityAppearance, priorityName, statusAppearance } from "./labels";
 import { usePriorities } from "./usePriorities";
 import { burnupSeries } from "../pages/reportMetricsExt";
 import { todayKey } from "../pages/dashboardMetrics";
-import { historySince } from "../pages/reportMetrics";
+import { loadSprintScope } from "../pages/reportData";
 import { recentRange, worklogSummary, type WorklogSummary } from "../pages/worklogMetrics";
 import { BurnupCard } from "./ReportCharts";
 import { GadgetBodySkeleton } from "./Skeletons";
@@ -212,29 +210,31 @@ export function PriorityDistributionGadget({ gadget }: GadgetProps) {
 
 export function SprintBurnupGadget({ gadget }: GadgetProps) {
   const projectId = gadget.config.projectId ?? "";
-  // 번업은 스프린트에 들어왔다 나간 이슈(변경 이력으로 찾는다)까지 범위에 넣으므로 스프린트 필터로
-  // 좁히면 값이 틀어진다 — 프로젝트 이슈 전량을 그대로 읽는다(reportMetrics.candidates)
+  // 번업은 스프린트에 들어왔다 나간 이슈까지 범위에 넣는다 — loadSprintScope가 지금 소속 이슈에 더해
+  // 변경 이력에 나오는 나간 이슈만 찾아 읽는다(프로젝트 전량을 읽지 않는다)
   const { data, error } = useAsync(
     async () => {
       const sprints = await listSprints(projectId);
       const sprint: Sprint | undefined = sprints.find((s) => s.state === "active") ?? sprints.find((s) => s.state === "planned");
-      // 변경 이력은 이 스프린트 기간만(감사 A-08) — 시작 전 이력은 stateAt이 현재 값에서 거꾸로 메운다
-      const since = historySince(sprint && sprint.state !== "planned" ? [sprint] : [], todayKey());
-      const [issues, statuses, changes] = await Promise.all([
-        listIssues(projectId),
+      if (!sprint) return { sprint, statuses: [] as WorkflowStatus[], scope: null };
+      const [statuses, scope] = await Promise.all([
         listProjectStatuses(projectId),
-        listProjectChanges(projectId, { since }),
+        loadSprintScope(projectId, sprint, todayKey()),
       ]);
-      return { issues, sprint, statuses: statuses as WorkflowStatus[], changes };
+      return { sprint, statuses, scope };
     },
     [projectId],
   );
   if (data && !data.sprint) return <p className="gadget-empty">진행 중인 스프린트가 없습니다.</p>;
-  const series = data?.sprint
-    ? burnupSeries({ sprint: data.sprint, issues: data.issues, changes: data.changes, statuses: data.statuses, unit: "count", today: todayKey() })
+  const series = data?.sprint && data.scope
+    ? burnupSeries({ sprint: data.sprint, issues: data.scope.issues, changes: data.scope.changes, statuses: data.statuses, unit: "count", today: todayKey() })
     : null;
   return (
     <GadgetBody error={error} loading={!data}>
+      {data?.scope?.notice ? <p className="reports-warning">{data.scope.notice}</p> : null}
+      {data?.scope?.historyTruncated ? (
+        <p className="reports-warning">변경 이력이 많아 최근 것만 반영했습니다 — 오래된 구간의 선은 부정확할 수 있습니다.</p>
+      ) : null}
       {series && data?.sprint ? <BurnupCard series={series} sprintName={data.sprint.name} /> : null}
     </GadgetBody>
   );
